@@ -7,6 +7,8 @@ EventPulse is a premium desktop application for college event administration, wr
 
 The interface uses a midnight-navy / electric-violet / neon-cyan identity with gradient panels, rounded cards, soft shadows, animated charts and a living, artwork-driven login hero. It ships with two interchangeable storage backends: **CSV files** (default, zero setup) and **MySQL 8** (optional, enabled by a config file). The same services and screens run on either backend.
 
+**Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) &nbsp;·&nbsp; **Website:** [ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/)
+
 ![Administrator login](docs/screenshots/01-login-admin.png)
 
 ---
@@ -136,6 +138,14 @@ The workflow at `.github/workflows/release.yml` builds and tests on `windows-lat
 3. Open **Actions** in GitHub - the *Release* workflow builds the app and publishes `v1.0.0` with the ZIP attached. You can also run it manually from the **Run workflow** button.
 
 Share the Release page link; anyone can download the ZIP, extract it anywhere and run `Start EventPulse.bat`.
+
+### Landing page (GitHub Pages)
+
+The repository root contains `index.html`, a standalone landing page with screenshots and download buttons. With **Settings → Pages → Deploy from a branch → `main` / `(root)`** it is served at:
+
+**https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/**
+
+The download buttons point at the *latest* release, so the page keeps working when you publish a new version. `.nojekyll` tells Pages to serve the files exactly as they are.
 
 > The workflow runs `build.bat`, the 14-test suite and `package.bat`, so a release can only be published if everything passes.
 
