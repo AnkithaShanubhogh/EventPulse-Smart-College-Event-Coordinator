@@ -1,0 +1,12 @@
+# EventPulse MySQL settings (example)
+#
+# Either copy this file to db.properties and edit it, or simply run
+# setup-db.bat once. Keep db.properties private: it contains a password and is
+# excluded by .gitignore.
+#
+# Leave db.enabled=false (or delete db.properties) to keep using CSV files.
+
+db.enabled=false
+db.url=jdbc:mysql://localhost:3306/eventpulse?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+db.user=eventpulse
+db.password=change-me

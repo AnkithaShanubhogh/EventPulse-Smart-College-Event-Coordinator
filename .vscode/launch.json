@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run EventPulse",
+      "request": "launch",
+      "mainClass": "com.eventpulse.Main",
+      "cwd": "${workspaceFolder}",
+      "vmArgs": "-Dfile.encoding=UTF-8"
+    },
+    {
+      "type": "java",
+      "name": "Run TestRunner",
+      "request": "launch",
+      "mainClass": "com.eventpulse.TestRunner",
+      "cwd": "${workspaceFolder}",
+      "vmArgs": "-Dfile.encoding=UTF-8"
+    },
+    {
+      "type": "java",
+      "name": "Capture Screenshots",
+      "request": "launch",
+      "mainClass": "com.eventpulse.ScreenshotRunner",
+      "cwd": "${workspaceFolder}",
+      "vmArgs": "-Dfile.encoding=UTF-8"
+    }
+  ]
+}

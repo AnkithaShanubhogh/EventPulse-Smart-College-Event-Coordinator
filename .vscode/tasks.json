@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build EventPulse",
+      "type": "shell",
+      "command": ".\\build.bat",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "run EventPulse",
+      "type": "shell",
+      "command": ".\\run.bat",
+      "problemMatcher": []
+    },
+    {
+      "label": "run tests",
+      "type": "shell",
+      "command": ".\\test.bat",
+      "problemMatcher": []
+    },
+    {
+      "label": "package release",
+      "type": "shell",
+      "command": ".\\package.bat",
+      "problemMatcher": []
+    },
+    {
+      "label": "setup MySQL database",
+      "type": "shell",
+      "command": ".\\setup-db.bat",
+      "problemMatcher": []
+    }
+  ]
+}

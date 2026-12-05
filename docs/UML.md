@@ -1,0 +1,562 @@
+# EventPulse - Design, UML and Data Model
+
+This document describes the architecture of EventPulse using plain-text UML so it renders anywhere, including a printed report or a Word document. The diagrams match the code in `src/com/eventpulse`.
+
+---
+
+## 1. Layered architecture
+
+```text
++----------------------------------------------------------------+
+|                     Presentation (ui)                          |
+|  LoginFrame                                                    |
+|  MainFrame (admin)      StudentMainFrame (student)             |
+|  admin panels: Dashboard | Calendar | Events | Register Student |
+|                Participants | Attendance | Reports | Settings   |
+|  student panels: Dashboard | Explore Events | Calendar |        |
+|                  My Registrations | My Attendance | My Profile   |
+|  components: GradientPanel, AuroraPanel, PageFade, LoginHeroPanel,|
+|              RoundedPanel, CardPanel, StatCard, Chip, EventCard, |
+|              GlowButton, NavButton, FormGrid, ThemeSwitcher,     |
+|              ToastHost, Confetti, CommandPalette, Motion,         |
+|              CertificateExporter, ActivityChart, DonutChart,     |
+|              BarChart, MessageLabel, StatusRenderer, ...         |
++-------------------------------+--------------------------------+
+                                | calls
+                                v
++----------------------------------------------------------------+
+|                    Application context                         |
+|  AppContext   -> creates repositories + services once          |
+|  SeedData     -> first-run admin, demo student and demo rows   |
++-------------------------------+--------------------------------+
+                                |
+                                v
++----------------------------------------------------------------+
+|                Services + authorization                        |
+|  AuthService        StudentService       EventService          |
+|  RegistrationService ParticipantService  AttendanceService     |
+|  ReportService      ReportExporter                             |
+|  dto: EventInput, StudentInput, StudentSignup, ParticipantRow, |
+|       DashboardStats, StudentOverview, EventSummary,           |
+|       TimelineEntry                                            |
++-------------------------------+--------------------------------+
+                                | AccessControl.requireAdmin()
+                                | AccessControl.requireSelf(...)
+                                v
++----------------------------------------------------------------+
+|                       Repository layer                         |
+|  Repository<T>  EventRepository  StudentRepository             |
+|  RegistrationRepository  AttendanceRepository  AdminRepository |
+|  file:  Csv*Repository, PropertiesAdminRepository,             |
+|         AbstractCsvRepository, StorageConfig                   |
+|  mysql: MySql*Repository, MySqlSchema,                         |
+|         MySqlConnectionFactory, DatabaseSettings               |
++-------------------------------+--------------------------------+
+                                | reads / writes
+                                v
++----------------------------------------------------------------+
+|                 Persistent storage (selectable)                |
+|  CSV (default): events.csv, students.csv, registrations.csv,   |
+|                 attendance.csv, admin.properties, .seeded      |
+|  MySQL (optional): events, students, registrations,            |
+|                    attendance, admins tables                   |
++----------------------------------------------------------------+
+```
+
+The UI never opens a file or creates a repository. It receives an `AppContext` and calls services only. Sensitive service methods check the signed-in `Session` before touching data, so hiding a screen is never the only protection.
+
+---
+
+## 2. Package diagram
+
+```text
+com.eventpulse
+ |-- Main
+ |-- AppContext
+ |-- SeedData
+ |-- ScreenshotRunner
+ |
+ |-- model
+ |    |-- Person (abstract)
+ |    |    |-- Student
+ |    |    `-- Admin
+ |    |-- Event
+ |    |-- Registration
+ |    |-- Attendance
+ |    |-- Role
+ |    |-- EventStatus
+ |    |-- RegistrationStatus
+ |    `-- AttendanceStatus
+ |
+ |-- security
+ |    |-- Session
+ |    `-- AccessControl
+ |
+ |-- exception
+ |    |-- EventPulseException (checked base)
+ |    |    |-- ValidationException
+ |    |    |-- InvalidEventException
+ |    |    |-- DuplicateRegistrationException
+ |    |    |-- EventFullException
+ |    |    |-- InvalidLoginException
+ |    |    `-- AccessDeniedException
+ |    `-- StorageException (unchecked)
+ |
+ |-- util
+ |    |-- CsvUtil
+ |    |-- PasswordUtil
+ |    |-- IdGenerator
+ |    |-- DateUtil
+ |    `-- Validation
+ |
+ |-- repository
+ |    |-- Repository<T>
+ |    |-- EventRepository
+ |    |-- StudentRepository
+ |    |-- RegistrationRepository
+ |    |-- AttendanceRepository
+ |    |-- AdminRepository
+ |    |-- file
+ |    |    |-- StorageConfig
+ |    |    |-- AbstractCsvRepository<T>
+ |    |    |-- CsvEventRepository
+ |    |    |-- CsvStudentRepository
+ |    |    |-- CsvRegistrationRepository
+ |    |    |-- CsvAttendanceRepository
+ |    |    `-- PropertiesAdminRepository
+ |    `-- mysql
+ |         |-- DatabaseSettings
+ |         |-- MySqlConnectionFactory
+ |         |-- MySqlSchema
+ |         |-- AbstractJdbcRepository<T>
+ |         |-- MySqlEventRepository
+ |         |-- MySqlStudentRepository
+ |         |-- MySqlRegistrationRepository
+ |         |-- MySqlAttendanceRepository
+ |         `-- MySqlAdminRepository
+ |
+ |-- service
+ |    |-- AuthService
+ |    |-- StudentService
+ |    |-- EventService
+ |    |-- RegistrationService
+ |    |-- ParticipantService
+ |    |-- AttendanceService
+ |    |-- ReportService
+ |    |-- ReportExporter
+ |    |-- EventOperations
+ |    |-- RegistrationOperations
+ |    `-- dto
+ |         |-- EventInput
+ |         |-- StudentInput
+ |         |-- StudentSignup
+ |         |-- ParticipantRow
+ |         |-- DashboardStats
+ |         |-- StudentOverview
+ |         |-- EventSummary
+ |         `-- TimelineEntry
+ |
+ `-- ui
+      |-- Theme, Ui, Refreshable
+      |-- LoginFrame, MainFrame, StudentMainFrame
+      |-- component (GradientPanel, AuroraPanel, PageFade, LoginHeroPanel,
+      |              RoundedPanel, CardPanel, StatCard, Chip, EventCard,
+      |              GlowButton, NavButton, FormGrid, ThemeSwitcher,
+      |              ToastHost, Confetti, CommandPalette, Motion, AssetLoader,
+      |              CertificateExporter, ActivityChart, DonutChart, BarChart,
+      |              MessageLabel, SimpleTableModel, StatusRenderer, WrapLayout)
+      `-- panel (DashboardPanel, EventCalendarPanel, EventPanel,
+                 RegistrationPanel, ParticipantPanel, AttendancePanel,
+                 ReportPanel, SettingsPanel, StudentDashboardPanel,
+                 ExploreEventsPanel, MyRegistrationsPanel, MyAttendancePanel,
+                 StudentProfilePanel)
+```
+
+---
+
+## 3. Domain class diagram
+
+```text
+                        +----------------------+
+                        |  <<abstract>> Person |
+                        +----------------------+
+                        | - id : String        |
+                        | - name : String      |
+                        +----------------------+
+                        | + getId()            |
+                        | + getName()          |
+                        | + setName(String)    |
+                        +----------+-----------+
+                                   ^
+                    +--------------+--------------+
+                    |                             |
+          +---------+---------+         +---------+---------+
+          |      Student      |         |       Admin       |
+          +-------------------+         +-------------------+
+          | - usn : String    |         | - username        |
+          | - department      |         | - passwordHash    |
+          | - semester : int  |         | - salt            |
+          | - email : String  |         | - iterations      |
+          | - passwordHash    |         +-------------------+
+          | - salt            |
+          | - iterations      |
+          | + hasPassword()   |
+          +-------------------+
+
++---------------------------+        +----------------------------+
+|           Event           |        |        Registration        |
++---------------------------+        +----------------------------+
+| - eventId : String        |<------+| - registrationId : String  |
+| - eventName : String      |  1   * | - studentId : String       |
+| - category : String       |        | - eventId : String  -------+
+| - eventDate : LocalDate   |        | - registrationDate         |
+| - venue : String          |        | - status : RegistrationStatus
+| - description : String    |        +----------------------------+
+| - capacity : int          |                   1 |
+| - status : EventStatus    |                     | 0..1
+| - createdCount : int {st} |                     v
++---------------------------+        +----------------------------+
+| + create(...) : Event {st}|        |         Attendance         |
+| + isOpenForRegistration() |        +----------------------------+
++---------------------------+        | - attendanceId : String    |
+                                     | - registrationId : String  |
+            Student 1 ---- * Registration * ---- 1 Event
+                                     | - status : AttendanceStatus
+                                     | - markedDate : LocalDate   |
+                                     +----------------------------+
+
+Enumerations
+  Role               : ADMIN, STUDENT
+  EventStatus        : UPCOMING, COMPLETED, CANCELLED
+  RegistrationStatus : CONFIRMED, CANCELLED
+  AttendanceStatus   : UNMARKED, PRESENT, ABSENT
+```
+
+Relationships:
+
+- A **Student** has many **Registrations**; an **Event** has many **Registrations**.
+- A **Registration** has at most one **Attendance** row.
+- **Admin** and **Student** are separate `Person` subtypes; both can authenticate, but the `Role` on the session determines what they may do.
+
+---
+
+## 4. Security model
+
+```text
++-------------------------+          +---------------------------+
+|        Session          |          |       AccessControl       |
++-------------------------+          +---------------------------+
+| - accountId : String    |          | - current : Session {st}  |
+| - displayName : String  |<---------| + current() : Session     |
+| - loginName : String    |  holds   | + set(Session)            |
+| - role : Role           |          | + requireAdmin()          |
+| + isAdmin()             |          | + requireSelf(String)     |
+| + isStudent()           |          | + clear()                 |
++-------------------------+          +-------------+-------------+
+                                                   |
+                                     throws AccessDeniedException
+                                                   v
+                              +--------------------------------------+
+                              |  Sensitive service methods            |
+                              |  EventService / RegistrationService   |
+                              |  ParticipantService / AttendanceService|
+                              |  ReportService / StudentService       |
+                              +--------------------------------------+
+```
+
+- `AuthService.login` (admin) and `AuthService.loginStudent` verify PBKDF2 credentials and publish a `Session`.
+- `logout()` clears the session and restores the non-interactive system administrator used by tests and seeding.
+- `AccessControl.requireSelf(studentId)` allows an administrator or the matching student; every other student is rejected.
+- `AccessDeniedException` is part of the domain exception hierarchy, so a UI can display the message without special-casing.
+
+---
+
+## 5. Repository interfaces
+
+```text
+                      +-----------------------------+
+                      |      <<interface>>          |
+                      |        Repository<T>        |
+                      +-----------------------------+
+                      | + findAll() : List<T>       |
+                      | + findById(String) : Opt<T> |
+                      | + save(T) : void            |
+                      | + deleteById(String) : void |
+                      | + nextId() : String         |
+                      +--------------+--------------+
+                                     ^
+     +---------------+--------------+-------------+----------------+
+     |               |              |             |                |
+EventRepository StudentRepository RegistrationRepository AttendanceRepository
+     ^               ^              ^             ^                ^
+     |               |              |             |                |
+CsvEventRepo  CsvStudentRepo  CsvRegistrationRepo CsvAttendanceRepo
+                                                     PropertiesAdminRepository
+                                                              ^
+                                                       AdminRepository
+```
+
+`AbstractCsvRepository<T>` implements the CSV mechanics (`read`, `writeAll`, RFC 4180 quoting, atomic move) and leaves only `fromRow`, `toRow` and `idOf` to subclasses. The parallel `AbstractJdbcRepository<T>` does the same for MySQL, so every `MySql*Repository` only maps a `ResultSet` row and an entity's column values. `AppContext` chooses one family based on `db.properties`.
+
+---
+
+## 6. Service responsibilities
+
+| Service | Key methods | Responsibility |
+| --- | --- | --- |
+| `AuthService` | `loginAdmin`, `loginStudent`, `logout`, `isAdmin`, `isStudent`, `currentUser` | Verify PBKDF2 credentials, publish and clear a role-aware session. |
+| `StudentService` | `signup`, `updateProfile`, `changePassword`, `resetPassword`, `resetPasswordWithEmail`, `listStudents`, `findById` | Student account creation, profile maintenance, password lifecycle and admin listing. |
+| `EventService` | `createEvent`, `updateEvent`, `cancelEvent`, `deleteEvent`, `listEvents`, `searchEvents`, `upcomingEvents` | Event validation, duplicate names, status and capacity rules. |
+| `RegistrationService` | `register`, `registerForStudent`, `cancelRegistration`, `cancelForStudent`, `registrationsForStudent`, `confirmedCount`, `availableSeats` | Student upsert, duplicate check, capacity, self-service ownership, cancellation and attendance cleanup. |
+| `ParticipantService` | `all`, `forEvent`, `forStudent`, `search(String)`, `search(String, SearchField)`, `recursiveFindUsn` | Flattened participant views, filtering, overloading and recursion demo. |
+| `AttendanceService` | `roster`, `mark`, `markAllPresent`, `forStudent`, `presentCount`, `absentCount` | Roster assembly and tri-state attendance persistence. |
+| `ReportService` | `dashboard`, `eventSummaries`, `upcomingSummaries`, `participants`, `studentOverview`, `recentRegistrations`, `registrationActivity`, `recentActivity` | Aggregation for the admin dashboard, reports and the student overview. |
+| `ReportExporter` | `exportParticipants`, `exportSummaries` | RFC 4180 CSV export. |
+
+Every method that mutates data or exposes admin-wide data begins with an `AccessControl` check.
+
+---
+
+## 7. Use case diagram
+
+```text
+                         +---------------------------+
+                         |   Smart College Event     |
+                         |      Coordinator          |
+                         +---------------------------+
+                                     |
+          +--------------------------+---------------------------+
+          |                          |                           |
+          v                          v                           v
+  +----------------+        +----------------+          +----------------+
+  | Administrator  |        |  Student       |          |  Shared        |
+  +----------------+        +----------------+          +----------------+
+  | Manage events  |        | Create account |          | Sign in        |
+  | Register student|       | Explore events |          | Show password  |
+  | View participants       | Reserve seat   |          | Remember name  |
+  | Reset password |        | Cancel seat    |          | Forgot password|
+  | Mark attendance|        | View my events |          | Log out        |
+  | View reports   |        | View my attend.|          +----------------+
+  | Export CSV     |        | Edit profile   |
+  | Change password|        | Change password|
+  +-------+--------+        +--------+-------+
+          |                          |
+          +------------+-------------+
+                       v
+              +-------------------+
+              |  Authorization    |
+              |  (Session role)   |
+              +-------------------+
+```
+
+Administrators can reach every admin use case. Students can reach only their own dashboard, self-registration, their registrations, their attendance and their profile. The service layer enforces this even if a screen is reached indirectly.
+
+---
+
+## 8. Sequence: role-aware login
+
+```text
+User          LoginFrame          AuthService          AccessControl     Workspace
+ |                |                    |                    |               |
+ | choose portal  |                    |                    |               |
+ |--------------->|                    |                    |               |
+ | credentials    |                    |                    |               |
+ |--------------->| loginAdmin /       |                    |               |
+ |                | loginStudent       |                    |               |
+ |                |------------------->| find + PBKDF2      |               |
+ |                |                    | verify             |               |
+ |                |                    |------------------->| set(Session)  |
+ |                |<-------------------| Session            |               |
+ |                | open MainFrame or StudentMainFrame     |               |
+ |<---------------|                    |                    |               |
+```
+
+On failure the password field is cleared and an inline error is shown. The application does not reveal whether the login name or the password was wrong.
+
+Student sign-in is followed by `AccessControl.set(Session.student(...))`; admin sign-in publishes the admin session. Refresh calls, page loads and every service action therefore see the real role.
+
+---
+
+## 9. Sequence: administrator registration
+
+```text
+Admin        RegistrationPanel      RegistrationService     Repositories
+  |                  |                       |                   |
+  | fill form, click |                       |                   |
+  |----------------->| confirm dialog        |                   |
+  |                  | register(StudentInput, eventId)           |
+  |                  |---------------------->| requireAdmin()    |
+  |                  |                       | validate fields   |
+  |                  |                       |------------------>| findById(event)
+  |                  |                       |<------------------|
+  |                  |                       | check status/date |
+  |                  |                       | findByUsn / save  |
+  |                  |                       |------------------>| students
+  |                  |                       | findByStudentAndEvent
+  |                  |                       |------------------>| registrations
+  |                  |                       | ensureCapacity    |
+  |                  |                       | save Registration |
+  |                  |                       |------------------>|
+  |                  |<----------------------| Registration      |
+  | show success msg |                       |                   |
+  |<-----------------|                       |                   |
+```
+
+Failure paths throw `ValidationException`, `InvalidEventException`, `DuplicateRegistrationException` or `EventFullException`; the panel shows the message inline.
+
+---
+
+## 10. Sequence: student self-registration
+
+```text
+Student      ExploreEventsPanel    RegistrationService     AccessControl
+  |                  |                       |                   |
+  | click Reserve    |                       |                   |
+  |----------------->| registerForStudent(studentId, eventId)    |
+  |                  |---------------------->| requireSelf(studentId)
+  |                  |                       |------------------>|
+  |                  |                       | check event open  |
+  |                  |                       | check duplicate   |
+  |                  |                       | ensure capacity   |
+  |                  |                       | save registration |
+  |                  |<----------------------| Registration      |
+  | success banner   |                       |                   |
+  |<-----------------|                       |                   |
+```
+
+The student id comes from the active session, not from the screen. A student therefore cannot reserve or cancel a seat for anybody else. The same ownership check protects the "My Registrations", "My Attendance" and profile calls.
+
+---
+
+## 11. Sequence: attendance staging and save
+
+```text
+Admin        AttendancePanel        AttendanceService        AttendanceRepository
+  |                |                       |                        |
+  | choose event   |                       |                        |
+  |--------------->| roster(eventId)       |                        |
+  |                |---------------------->| requireAdmin()         |
+  |                |                       | load event + students  |
+  |                |                       | load registrations     |
+  |                |                       | load attendance        |
+  |                |<----------------------| List<ParticipantRow>   |
+  | select rows    |                       |                        |
+  | click Present  | draft.put(regId,PRESENT)  (local only)         |
+  |--------------->| pending column + chips update                   |
+  | click Save     | confirmation dialog   |                        |
+  |--------------->| mark(regId, PRESENT) for each staged row       |
+  |                |---------------------->| validate status        |
+  |                |                       | findByRegistrationId   |
+  |                |                       |------------------------>|
+  |                |                       | update or insert       |
+  |                |                       |------------------------>|
+  |                |<----------------------|                        |
+  | reload roster  |                       |                        |
+  |<---------------|                       |                        |
+```
+
+A missing attendance row is displayed as **Unmarked**. Only `PRESENT` and `ABSENT` are written to `attendance.csv`. Because staging happens in the panel, closing or discarding the screen leaves persisted data untouched.
+
+---
+
+## 12. Data model (CSV)
+
+```text
+events.csv
+  event_id | event_name | category | event_date | venue | description | capacity | status
+     1          1            1          1           1          1            1        1
+
+students.csv
+  student_id | usn | name | department | semester | email | password_hash | salt | iterations
+       1        1     1         1           1        1          1            1        1
+
+registrations.csv
+  registration_id | student_id | event_id | registration_date | status
+          1              1           1             1              1
+          |              |           |
+          |              |           +--> events.event_id
+          |              +---------------> students.student_id
+          +------------------------------> unique per (student_id, event_id)
+
+attendance.csv
+  attendance_id | registration_id | status | marked_date
+         1               1            1          1
+                          |
+                          +--> registrations.registration_id (0..1 per registration)
+
+admin.properties
+  admin.id=ADM-001
+  admin.username=admin
+  admin.hash=<base64 PBKDF2 hash>
+  admin.salt=<base64 salt>
+  admin.iterations=120000
+```
+
+Files are written with a header row, RFC 4180 quoting and a trailing newline. Writes go to a temporary file in the same folder, then replace the original with an atomic move. Older six-column `students.csv` rows load with empty credential fields and can be claimed at signup.
+
+### Optional MySQL schema
+
+```text
+events(event_id PK, event_name, category, event_date, venue,
+       description, capacity, status, UNIQUE(event_name, event_date))
+
+students(student_id PK, usn UNIQUE, name, department, semester, email,
+         password_hash, salt, iterations)
+
+registrations(registration_id PK, student_id FK, event_id FK,
+              registration_date, status, UNIQUE(student_id, event_id))
+
+attendance(attendance_id PK, registration_id FK UNIQUE,
+           status, marked_date)
+
+admins(admin_id PK, username UNIQUE, password_hash, salt, iterations)
+```
+
+Foreign keys use `ON DELETE CASCADE` to keep registrations and attendance consistent. `MySqlSchema` creates these tables automatically on first connection and migrates older student tables by adding the credential columns. The CSV and MySQL stores are independent; `db.properties` selects one at startup.
+
+---
+
+## 13. Design decisions
+
+| Decision | Reason |
+| --- | --- |
+| Repository interfaces + CSV implementations | The default storage needs no server, so the project runs on any lab PC. |
+| Optional MySQL implementations behind the same interfaces | Demonstrates JDBC and a relational schema without touching services or UI; enabled with `db.properties`. |
+| Real `ADMIN` / `STUDENT` roles plus service checks | Hiding a navigation item is cosmetic; authorization must survive direct service calls and alternate UIs. |
+| PBKDF2 for both admin and student passwords | One credential policy for every account, with salted, slow hashes. |
+| Session-owned student id | Student self-service derives the id from the session, so ownership checks cannot be bypassed from the screen. |
+| Human-readable sequential IDs | Easy to quote in reports, demos and viva questions. |
+| Presence of a registration row means the seat is reserved; status is a column | Reactivating a cancelled registration preserves history and keeps one row per student/event. |
+| Attendance is not stored as UNMARKED | A missing row can always be interpreted as unmarked; no redundant data. |
+| Attendance is staged in the panel before saving | Prevents accidental writes while a coordinator works through a roster. |
+| Events with registrations cannot be deleted | Prevents orphaned registrations and lost attendance history. |
+| Validation and authorization in services | Guarantees rules even if a different UI or test calls the service. |
+| CSV + temp file + atomic move | Safer than rewriting the original file in place. |
+| `AppContext` composition root | Single place to wire dependencies; screens are easy to test and reason about. |
+| Custom-painted Swing visuals | Keeps the project dependency-light while still delivering gradients, animation and a 2.5D hero without JavaFX or OpenGL. |
+| FlatLaf through `UIManager` + `Ui` factory | Consistent look without repeating style strings in every panel. |
+
+---
+
+## 14. Syllabus mapping
+
+| Concept | Where it appears |
+| --- | --- |
+| Classes and objects | All model and service classes |
+| Encapsulation | Private fields with getters/setters in model classes |
+| Inheritance | `Person` -> `Student`, `Admin` |
+| Abstraction | `Repository<T>`, `EventOperations`, `RegistrationOperations` |
+| Polymorphism | Repository implementations used through interfaces |
+| Constructors / `this` | Every entity and service |
+| Method overloading | `ParticipantService.search(...)` x2, `Ui.scroll(...)` x2 |
+| Static members | `Event.createdCount`, `Event.create`, `PasswordUtil`, `CsvUtil`, `AccessControl` |
+| Recursion | `ParticipantService.recursiveFindUsn` |
+| Arrays | USN array in the binary search, CSV row arrays, activity counts |
+| Collections | `ArrayList`, `HashMap`, `LinkedHashMap`, streams |
+| Generics | `Repository<T>`, `AbstractCsvRepository<T>`, `JComboBox<T>` |
+| Enums | `Role`, `EventStatus`, `RegistrationStatus`, `AttendanceStatus` |
+| Exception handling | Checked domain exceptions, `AccessDeniedException`, `StorageException` |
+| File handling | `CsvUtil`, `AbstractCsvRepository`, `PropertiesAdminRepository` |
+| GUI / event handling | Swing panels, listeners, `CardLayout`, `JTable`, custom `paintComponent` |
+| Threading basics | Startup and dialogs on the Swing event dispatch thread; `javax.swing.Timer` for chart animation |
+| Security | PBKDF2 hashing, role sessions, service-layer authorization and ownership checks |
