@@ -7,7 +7,9 @@ EventPulse is a premium desktop application for college event administration, wr
 
 The interface uses a midnight-navy / electric-violet / neon-cyan identity with gradient panels, rounded cards, soft shadows, animated charts and a living, artwork-driven login hero. It ships with two interchangeable storage backends: **CSV files** (default, zero setup) and **MySQL 8** (optional, enabled by a config file). The same services and screens run on either backend.
 
-**Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) &nbsp;·&nbsp; **Website:** [ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/)
+**Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) &nbsp;·&nbsp; **Website:** [ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/) &nbsp;·&nbsp; **Run in your browser:** [open the web app](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/)
+
+> **Try it without installing anything.** The [browser version](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/) runs the *same Java Swing bytecode* client-side with [CheerpJ](https://cheerpj.com/), so there is no rewrite and no server doing the work. Data lives in your browser (IndexedDB), and the first launch downloads the Java runtime, so give it a couple of minutes. For real files, MySQL and offline use, use the Windows download.
 
 ![Administrator login](docs/screenshots/01-login-admin.png)
 
@@ -75,6 +77,7 @@ Other details:
 build.bat     :: compiles src + test into bin\ and copies assets\
 run.bat       :: builds, then starts the application
 test.bat      :: builds, then runs the 14 test cases
+web.bat       :: builds the browser bundle in play\app\ (JARs for CheerpJ)
 make-gif.bat  :: builds, then exports assets\login-hero.gif from the hero art
 package.bat   :: builds a portable, self-contained release for Windows
 ```
@@ -146,6 +149,21 @@ The repository root contains `index.html`, a standalone landing page with screen
 **https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/**
 
 The download buttons point at the *latest* release, so the page keeps working when you publish a new version. `.nojekyll` tells Pages to serve the files exactly as they are.
+
+### Browser version (CheerpJ)
+
+`play/index.html` is a second public entry point that runs the **actual desktop app** in the browser - the same JARs, the same Swing UI, no separate web rewrite:
+
+**https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/**
+
+- **How it works:** [CheerpJ 5](https://cheerpj.com/) loads a Java 17 runtime compiled to WebAssembly and executes `com.eventpulse.Main`, so the administrator and student portals, validation, CSV business rules and even the artwork all behave exactly as they do on the desktop. Everything runs client-side; nothing is uploaded.
+- **Storage:** data is written to CheerpJ's persistent `/files` mount, which lives in the browser's IndexedDB. The launcher passes `-Deventpulse.data.dir=/files/data` and `-Deventpulse.web=true`. Use **Reset data** on the launcher page to return to the seeded demo state.
+- **Exports:** CSV reports and PNG certificates open in the browser's normal download flow through `/files/downloads`.
+- **Performance:** the first visit downloads the Java runtime (a minute or two on a good connection) and the sign-in screen appears well before later visits. The browser build starts with **Reduce motion** on, because Swing animation loops are too expensive under WebAssembly; the setting can still be changed in Settings.
+- **Licensing:** this build uses the **CheerpJ Community Edition**, which is free for personal and non-commercial use. See [cheerpj.com/docs/licensing](https://cheerpj.com/docs/licensing). CheerpJ is © Leaning Technologies; EventPulse is not affiliated with them.
+- **Rebuilding:** after changing the Java sources, run `web.bat` to rebuild `play/app/EventPulse.jar` (with `assets/`) plus the FlatLaf and MySQL Connector/J jars, then commit and push. The launcher loads them from the same GitHub Pages site, and the page tracks progress from CheerpJ's display status rather than from `main()` (Swing apps keep running after `main` returns).
+
+> The desktop ZIP remains the recommended way to use EventPulse for real work: it supports MySQL, local data files and offline use, and has no runtime download.
 
 > The workflow runs `build.bat`, the 14-test suite and `package.bat`, so a release can only be published if everything passes.
 

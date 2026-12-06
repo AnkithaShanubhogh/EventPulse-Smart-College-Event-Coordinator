@@ -15,6 +15,7 @@ import com.eventpulse.ui.component.SimpleTableModel;
 import com.eventpulse.ui.component.StatusRenderer;
 import com.eventpulse.ui.component.ToastHost;
 import com.eventpulse.util.DateUtil;
+import com.eventpulse.util.WebRuntime;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -312,6 +313,9 @@ public class MyRegistrationsPanel extends JPanel implements Refreshable {
 
     private File choosePng(String defaultName) {
         JFileChooser chooser = new JFileChooser();
+        if (WebRuntime.isWeb()) {
+            chooser.setCurrentDirectory(WebRuntime.downloadsDir());
+        }
         chooser.setDialogTitle("Save certificate");
         chooser.setSelectedFile(new File(defaultName));
         chooser.setFileFilter(new FileNameExtensionFilter("PNG image (*.png)", "png"));

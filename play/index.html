@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventPulse — Run the app in your browser</title>
+<meta name="description" content="Open EventPulse, the smart college event coordinator, directly in your browser. A real Java Swing desktop app running client-side with CheerpJ.">
+<meta property="og:title" content="EventPulse — Run the app in your browser">
+<meta property="og:description" content="A real Java Swing desktop app for college events, running fully client-side in your browser.">
+<link rel="icon" href="../assets/eventpulse.ico">
+<style>
+  :root {
+    --violet: #7966f5;
+    --violet-soft: #a495fe;
+    --cyan: #29d9d0;
+    --bg: #070b14;
+    --bg-2: #0b1120;
+    --ink: #f4f6ff;
+    --muted: #a7b0c8;
+    --line: rgba(148, 163, 216, 0.18);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1100px 620px at 82% -10%, rgba(121, 102, 245, 0.24), transparent 62%),
+      radial-gradient(900px 520px at 4% 18%, rgba(41, 217, 208, 0.12), transparent 62%),
+      linear-gradient(160deg, var(--bg) 0%, var(--bg-2) 58%, #070b12 100%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+
+  /* ---------- top bar ---------- */
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(7, 11, 20, 0.72);
+    backdrop-filter: blur(16px);
+    z-index: 20;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .brand img { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 0 20px rgba(121, 102, 245, 0.55); }
+  .brand b { color: var(--violet-soft); }
+
+  .actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--cyan); background: rgba(41, 217, 208, 0.08);
+    border: 1px solid rgba(41, 217, 208, 0.3);
+    white-space: nowrap;
+  }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  .ghost {
+    appearance: none;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 14px; border-radius: 10px;
+    font: inherit; font-size: 13.5px; font-weight: 600;
+    color: var(--ink); text-decoration: none; cursor: pointer;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line);
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  }
+  .ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(164, 149, 254, 0.4); transform: translateY(-1px); }
+  .ghost:active { transform: translateY(0); }
+
+  /* ---------- app frame ---------- */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 16px 0;
+    min-height: 0;
+  }
+  .frame {
+    width: 100%;
+    max-width: 1230px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(164, 149, 254, 0.3);
+    background: #0a0f1d;
+    box-shadow: 0 34px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  }
+  .frame-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    background: #0f1526;
+    border-bottom: 1px solid var(--line);
+  }
+  .frame-bar i { width: 9px; height: 9px; border-radius: 50%; background: #33405c; }
+  .frame-bar i:nth-child(1) { background: #ff6b6b; }
+  .frame-bar i:nth-child(2) { background: #ffd166; }
+  .frame-bar i:nth-child(3) { background: #2ee6a8; }
+  .frame-bar span { margin-left: 7px; font-size: 11.5px; color: #8290ad; letter-spacing: 0.3px; }
+
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 430px;
+    height: calc(100vh - 188px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 420px at 50% -20%, rgba(121, 102, 245, 0.16), transparent 70%),
+      #080d18;
+  }
+
+  /* CheerpJ renders a fixed 1180x760 desktop into this box, scaled to fit. */
+  .stage {
+    position: relative;
+    width: 1180px;
+    height: 760px;
+    flex: none;
+    transform-origin: center center;
+    transition: transform 0.18s ease;
+  }
+  .stage > div { position: absolute !important; inset: 0; }
+
+  /* ---------- splash ---------- */
+  .splash {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 26px;
+    background:
+      radial-gradient(600px 320px at 50% 20%, rgba(121, 102, 245, 0.24), transparent 70%),
+      linear-gradient(180deg, rgba(8, 13, 24, 0.97), rgba(7, 11, 20, 0.99));
+    transition: opacity 0.45s ease;
+  }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .splash[hidden] { display: none; }
+  .splash h1 { margin: 4px 0 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -0.6px; }
+  .splash p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 520px; line-height: 1.55; }
+  .splash p.error { color: #ffb4b8; white-space: pre-wrap; font-family: Consolas, monospace; font-size: 12.5px; max-height: 150px; overflow: auto; }
+  .splash .hint { color: #7e8bab; font-size: 12.5px; }
+
+  .spinner {
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 3px solid rgba(164, 149, 254, 0.18);
+    border-top-color: var(--violet-soft);
+    border-right-color: var(--cyan);
+    animation: spin 1s linear infinite;
+    position: relative;
+  }
+  .spinner::after {
+    content: ""; position: absolute; inset: 9px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, rgba(41, 217, 208, 0.9), rgba(121, 102, 245, 0.5));
+    filter: blur(1px);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 100% { opacity: 0.55; transform: scale(0.88); } 50% { opacity: 1; transform: scale(1); } }
+
+  .progress {
+    width: min(320px, 70vw); height: 4px; margin-top: 8px;
+    border-radius: 99px; overflow: hidden; background: rgba(148, 163, 216, 0.16);
+  }
+  .progress span {
+    display: block; width: 42%; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--violet-soft), var(--cyan));
+    animation: slide 1.25s ease-in-out infinite;
+  }
+  @keyframes slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+
+  #retry {
+    margin-top: 6px;
+    appearance: none; cursor: pointer;
+    padding: 11px 22px; border-radius: 11px; border: 0;
+    font: inherit; font-weight: 700; font-size: 14px; color: #080b14;
+    background: linear-gradient(135deg, var(--violet-soft), var(--cyan));
+    box-shadow: 0 12px 30px rgba(121, 102, 245, 0.35);
+  }
+
+  /* ---------- footer ---------- */
+  .meta {
+    width: 100%;
+    max-width: 1230px;
+    padding: 14px 4px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    justify-content: space-between;
+    color: #8290ad;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .meta b { color: #cfd6ea; font-weight: 600; }
+  .meta code {
+    color: var(--cyan); background: rgba(41, 217, 208, 0.08);
+    padding: 1px 6px; border-radius: 5px; font-size: 12px;
+  }
+  .meta a { color: var(--violet-soft); text-decoration: none; }
+  .meta a:hover { text-decoration: underline; }
+
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 8px; }
+
+  @media (max-width: 760px) {
+    .badge { display: none; }
+    .viewport { height: calc(100vh - 214px); min-height: 360px; }
+    .meta { justify-content: center; text-align: center; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="../">
+    <img src="../assets/eventpulse.ico" alt="EventPulse icon">
+    <span><b>Event</b>Pulse</span>
+  </a>
+  <div class="actions">
+    <span class="badge"><i></i> Live in your browser</span>
+    <a class="ghost" href="../#install">Windows app</a>
+    <button class="ghost" id="reset" type="button" title="Erase the demo data saved in this browser">Reset data</button>
+    <button class="ghost" id="full" type="button" title="Fill the screen with EventPulse">Fullscreen</button>
+  </div>
+</header>
+
+<main>
+  <div class="frame">
+    <div class="frame-bar">
+      <i></i><i></i><i></i>
+      <span>EventPulse — running client-side with CheerpJ</span>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <div class="stage" id="stage" aria-label="EventPulse application"></div>
+
+      <div class="splash" id="splash" role="status" aria-live="polite">
+        <div class="spinner" id="spinner"></div>
+        <h1>Starting EventPulse</h1>
+        <p id="splashText">Loading the Java runtime…</p>
+        <div class="progress"><span></span></div>
+        <p class="hint">First launch downloads the Java runtime, which can take a minute or two. Later visits start much faster.</p>
+        <button id="retry" type="button" hidden>Try again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span>Demo accounts: <b>Admin</b> <code>admin</code> / <code>admin123</code> &nbsp;·&nbsp; <b>Student</b> <code>1AB21CS001</code> / <code>student123</code></span>
+    <span>Data stays in this browser. <a href="../#install">Download the Windows app</a> for real files, MySQL and offline use.</span>
+  </div>
+</main>
+
+<script type="module">
+  const APP_W = 1180;
+  const APP_H = 760;
+
+  const stage = document.getElementById("stage");
+  const viewport = document.getElementById("viewport");
+  const splash = document.getElementById("splash");
+  const splashText = document.getElementById("splashText");
+  const spinner = document.getElementById("spinner");
+  const retry = document.getElementById("retry");
+
+  function fitStage() {
+    const scale = Math.min(viewport.clientWidth / APP_W, viewport.clientHeight / APP_H);
+    stage.style.transform = "scale(" + Math.max(0.25, scale) + ")";
+  }
+
+  window.addEventListener("resize", fitStage);
+  fitStage();
+
+  function fail(error) {
+    console.error(error);
+    spinner.hidden = true;
+    splashText.className = "error";
+    splashText.textContent = "EventPulse could not start in this browser.\n\n" +
+      (error && error.message ? error.message : String(error)) +
+      "\n\nA desktop browser (Chrome, Edge, Firefox or Safari) with WebAssembly enabled is required.";
+    retry.hidden = false;
+  }
+
+  function ready() {
+    splashText.textContent = "Preparing your workspace…";
+    window.setTimeout(() => {
+      splash.classList.add("hide");
+      window.setTimeout(() => { splash.hidden = true; }, 500);
+    }, 1400);
+  }
+
+  function friendlyStatus(status) {
+    const text = String(status || "").toLowerCase();
+    if (text.includes("clipboard")) return "Waiting for clipboard permission…";
+    if (text.includes("graphics")) return "Preparing the interface…";
+    if (text.includes("main is starting")) return "Starting EventPulse…";
+    if (text.includes("class is loaded")) return "Loading the application…";
+    if (text.includes("runtime ready")) return "Runtime ready — loading EventPulse…";
+    return status;
+  }
+
+  function watchDisplay(display) {
+    let done = false;
+    let slowTimer = 0;
+
+    const finish = () => {
+      if (done) {
+        return;
+      }
+      done = true;
+      observer.disconnect();
+      window.clearTimeout(slowTimer);
+      ready();
+    };
+
+    const observer = new MutationObserver(() => {
+      const status = display.getAttribute("data-status") || "";
+      if (status) {
+        splashText.textContent = friendlyStatus(status);
+      }
+      if (/error|denied|not supported|failed/i.test(status)) {
+        done = true;
+        observer.disconnect();
+        window.clearTimeout(slowTimer);
+        fail(new Error(status));
+        return;
+      }
+      if (display.querySelector("canvas, iframe, .cjWindow, [class*='cjWindow']")) {
+        finish();
+      }
+    });
+
+    observer.observe(display, {
+      attributes: true,
+      attributeFilter: ["data-status"],
+      childList: true,
+      subtree: true
+    });
+
+    slowTimer = window.setTimeout(() => {
+      if (!done) {
+        fail(new Error("EventPulse is taking longer than expected to start. Check your connection and try again."));
+      }
+    }, 300000);
+  }
+
+  retry.addEventListener("click", () => window.location.reload());
+
+  // Clear only this site's IndexedDB stores, which is where CheerpJ keeps /files.
+  document.getElementById("reset").addEventListener("click", async () => {
+    if (!window.confirm("Reset the demo data saved in this browser?\n\nEvents, registrations and accounts will return to the seeded demo state. The Windows app is not affected.")) {
+      return;
+    }
+    try {
+      const dbs = (await indexedDB.databases?.()) || [];
+      await Promise.all(dbs.map((db) => new Promise((resolve) => {
+        const request = indexedDB.deleteDatabase(db.name);
+        request.onsuccess = request.onerror = request.onblocked = () => resolve();
+      })));
+    } finally {
+      window.location.reload();
+    }
+  });
+
+  document.getElementById("full").addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+        fitStage();
+      }
+    } catch (error) {
+      console.warn("Fullscreen was refused", error);
+    }
+  });
+
+  async function boot() {
+    if (typeof cheerpjInit !== "function") {
+      throw new Error("The CheerpJ loader did not load. Check your internet connection or content blocker.");
+    }
+
+    splashText.textContent = "Loading the Java 17 runtime…";
+
+    const params = new URLSearchParams(location.search);
+    const javaProperties = [
+      "eventpulse.data.dir=/files/data",
+      "eventpulse.web=true"
+    ];
+    const demo = params.get("demo");
+    if (demo) {
+      javaProperties.push("eventpulse.demo=" + demo);
+    }
+
+    await cheerpjInit({
+      version: 17,
+      javaProperties
+    });
+
+    splashText.textContent = "Starting the EventPulse window…";
+
+    const display = cheerpjCreateDisplay(APP_W, APP_H, stage);
+    fitStage();
+    watchDisplay(display);
+
+    const classPath = [
+      "/app/play/app/EventPulse.jar",
+      "/app/play/app/flatlaf-3.8.jar",
+      "/app/play/app/mysql-connector-j-8.4.0.jar"
+    ].join(":");
+
+    // GUI apps keep running after main returns, so progress is tracked from the
+    // display itself rather than by awaiting this promise.
+    cheerpjRunMain("com.eventpulse.Main", classPath).catch(fail);
+  }
+
+  boot().catch(fail);
+</script>
+</body>
+</html>

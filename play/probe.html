@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CheerpJ Swing probe</title>
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+<style>
+  body { background:#0b1020; color:#e8ecf7; font-family:Consolas, monospace; margin:0; padding:16px; }
+  #log { white-space:pre-wrap; font-size:12px; color:#9fb0d0; }
+  #stage { margin-top:12px; }
+</style>
+</head>
+<body>
+<h3 style="font-family:Segoe UI,sans-serif">Swing probe</h3>
+<div id="status">loading…</div>
+<div id="log"></div>
+<div id="stage"></div>
+<script type="module">
+  const status = document.getElementById("status");
+  const log = document.getElementById("log");
+  const stage = document.getElementById("stage");
+  const laf = new URLSearchParams(location.search).has("laf");
+
+  log.textContent += "laf=" + laf + "\n";
+
+  async function main() {
+    status.textContent = "initializing";
+    await cheerpjInit({ version: 17 });
+    log.textContent += "runtime ready\n";
+    const display = cheerpjCreateDisplay(480, 270, stage);
+    new MutationObserver(() => {
+      status.textContent = display.getAttribute("data-status") || status.textContent;
+    }).observe(display, { attributes: true, attributeFilter: ["data-status"] });
+    const cp = "/app/play/app/probe.jar:/app/play/app/flatlaf-3.8.jar";
+    const args = laf ? ["laf"] : [];
+    cheerpjRunMain("Probe", cp, ...args).then(
+      () => log.textContent += "runMain resolved\n",
+      (e) => log.textContent += "runMain failed: " + e + "\n"
+    );
+    log.textContent += "runMain called\n";
+  }
+  main().catch((e) => { status.textContent = "init failed: " + e; });
+</script>
+</body>
+</html>

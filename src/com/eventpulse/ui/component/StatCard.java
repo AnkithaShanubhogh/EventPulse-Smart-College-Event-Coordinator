@@ -8,17 +8,23 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Point;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.Locale;
 
-/** Compact dashboard tile: caption, large value, accent orb and a footnote. */
+/** Compact dashboard tile: caption, large value, accent orb, footnote and optional click action. */
 public class StatCard extends RoundedPanel {
 
+    private final Color accent;
     private final JLabel valueLabel;
     private final JLabel footLabel;
     private Timer counter;
@@ -27,9 +33,11 @@ public class StatCard extends RoundedPanel {
     private String countedPrefix = "";
     private String countedSuffix = "";
     private boolean countedGrouping;
+    private Runnable onClick;
 
     public StatCard(String title, Color accent) {
         super();
+        this.accent = accent;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         setShadow(true);
@@ -42,15 +50,29 @@ public class StatCard extends RoundedPanel {
         JLabel caption = Ui.label(title.toUpperCase(Locale.ROOT), 10, Font.BOLD, Theme.MUTED);
         top.add(caption, BorderLayout.WEST);
 
-        RoundedPanel orb = new RoundedPanel();
+        RoundedPanel orb = new RoundedPanel() {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                super.paintComponent(g);
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                        java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                int cx = getWidth() / 2;
+                int cy = getHeight() / 2;
+                int r = 4;
+                java.awt.Polygon diamond = new java.awt.Polygon(
+                        new int[]{cx, cx + r, cx, cx - r},
+                        new int[]{cy - r, cy, cy + r, cy}, 4);
+                g2.setColor(Color.WHITE);
+                g2.fill(diamond);
+                g2.dispose();
+            }
+        };
         orb.setGradient(accent, Theme.alpha(accent, 150));
         orb.setOutlineColor(null);
         orb.setArc(999);
         orb.setPreferredSize(new Dimension(26, 26));
         orb.setMaximumSize(new Dimension(26, 26));
-        JLabel glyph = Ui.label("\u25C6", 10, Font.BOLD, Color.WHITE);
-        glyph.setHorizontalAlignment(JLabel.CENTER);
-        orb.add(glyph);
         top.add(orb, BorderLayout.EAST);
 
         valueLabel = Ui.label("0", 30, Font.BOLD, Theme.TEXT);
@@ -63,6 +85,46 @@ public class StatCard extends RoundedPanel {
         add(valueLabel);
         add(Box.createVerticalStrut(2));
         add(footLabel);
+
+        MouseAdapter hover = new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                setOutlineColor(Theme.alpha(StatCard.this.accent, onClick != null ? 185 : 110));
+                setShadowSize(onClick != null ? 14 : 11);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                Point point = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), StatCard.this);
+                if (!contains(point)) {
+                    setOutlineColor(Theme.BORDER);
+                    setShadowSize(8);
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (onClick != null) {
+                    onClick.run();
+                }
+            }
+        };
+        addMouseListener(hover);
+        for (Component child : getComponents()) {
+            child.addMouseListener(hover);
+        }
+    }
+
+    /** Attaches an optional click action so this KPI tile navigates on click. */
+    public void setOnClick(Runnable onClick) {
+        this.onClick = onClick;
+        Cursor cursor = onClick == null
+                ? Cursor.getDefaultCursor()
+                : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR);
+        setCursor(cursor);
+        for (Component child : getComponents()) {
+            child.setCursor(cursor);
+        }
     }
 
     public void setValue(String value) {

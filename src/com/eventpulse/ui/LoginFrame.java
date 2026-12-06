@@ -4,6 +4,7 @@ import com.eventpulse.AppContext;
 import com.eventpulse.exception.InvalidLoginException;
 import com.eventpulse.model.Student;
 import com.eventpulse.service.dto.StudentSignup;
+import com.eventpulse.util.PreferenceSupport;
 import com.eventpulse.ui.component.FormGrid;
 import com.eventpulse.ui.component.Confetti;
 import com.eventpulse.ui.component.GlowButton;
@@ -78,7 +79,7 @@ public class LoginFrame extends JFrame {
 
     private static final Color ON_BRAND = new Color(0xD8DCEC);
     private static final Color ON_BRAND_MUTED = new Color(0x93A1BD);
-    private static final Preferences PREFS = Preferences.userRoot().node("com/eventpulse/login");
+    private static final Preferences PREFS = PreferenceSupport.node("com/eventpulse/login");
 
     private final AppContext context;
     private final LoginHeroPanel hero = new LoginHeroPanel(true);
@@ -154,6 +155,25 @@ public class LoginFrame extends JFrame {
         revalidate();
         repaint();
         SwingUtilities.invokeLater(usernameField::requestFocusInWindow);
+    }
+
+    /**
+     * Opens the seeded demo account directly. Used only by the browser
+     * launcher's optional {@code ?demo=admin} shortcut.
+     */
+    public void openDemoPortal(String portalName) {
+        SwingUtilities.invokeLater(() -> {
+            if ("student".equalsIgnoreCase(portalName)) {
+                selectPortal(Portal.STUDENT);
+                usernameField.setText("1AB21CS001");
+                passwordField.setText("student123");
+            } else {
+                selectPortal(Portal.ADMIN);
+                usernameField.setText("admin");
+                passwordField.setText("admin123");
+            }
+            attemptLogin();
+        });
     }
 
     private JPanel buildBrandPanel() {
@@ -355,7 +375,7 @@ public class LoginFrame extends JFrame {
     }
 
     private void restoreRememberedUsername() {
-        String saved = PREFS.get("username", "");
+        String saved = PREFS == null ? "" : PREFS.get("username", "");
         if (!saved.isBlank()) {
             usernameField.setText(saved);
             rememberUsername.setSelected(true);
@@ -363,6 +383,9 @@ public class LoginFrame extends JFrame {
     }
 
     private void rememberUsername() {
+        if (PREFS == null) {
+            return;
+        }
         if (rememberUsername.isSelected()) {
             PREFS.put("username", usernameField.getText().trim());
         } else {
@@ -416,6 +439,10 @@ public class LoginFrame extends JFrame {
                     return;
                 }
                 rememberUsername();
+                if (com.eventpulse.util.WebRuntime.isWeb()) {
+                    System.out.println("[web] login accepted for " + username + " (" + target + ")");
+                    System.out.flush();
+                }
                 openWorkspace(target);
             }
         }.execute();
@@ -452,6 +479,10 @@ public class LoginFrame extends JFrame {
                 ? new MainFrame(context)
                 : new StudentMainFrame(context);
         workspace.setVisible(true);
+        if (com.eventpulse.util.WebRuntime.isWeb()) {
+            System.out.println("[web] workspace opened for " + target);
+            System.out.flush();
+        }
         SwingUtilities.invokeLater(() -> {
             ToastHost.success(workspace.getContentPane(), target == Portal.ADMIN
                     ? "Signed in as administrator. Let us make today count."

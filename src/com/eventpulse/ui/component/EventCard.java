@@ -54,6 +54,12 @@ public class EventCard extends RoundedPanel {
     private boolean hoverActive;
     private int hoverX;
     private int hoverY;
+    private float tiltX;
+    private float tiltY;
+    private float targetTiltX;
+    private float targetTiltY;
+    private float hoverLift;
+    private Timer tiltAnimator;
     private float ripple = -1f;
     private int rippleX;
     private int rippleY;
@@ -144,6 +150,9 @@ public class EventCard extends RoundedPanel {
                     }
                     setShadowSize(8);
                     hoverActive = false;
+                    targetTiltX = 0f;
+                    targetTiltY = 0f;
+                    ensureTiltAnimation();
                     repaint();
                 }
             }
@@ -180,6 +189,9 @@ public class EventCard extends RoundedPanel {
                     }
                     setShadowSize(8);
                     hoverActive = false;
+                    targetTiltX = 0f;
+                    targetTiltY = 0f;
+                    ensureTiltAnimation();
                     repaint();
                 }
             }
@@ -218,6 +230,26 @@ public class EventCard extends RoundedPanel {
     }
 
     @Override
+    public void paint(Graphics g) {
+        if (!Motion.isReduced() && (hoverLift > 0.005f
+                || Math.abs(tiltX) > 0.002f || Math.abs(tiltY) > 0.002f)) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            double cx = getWidth() / 2.0;
+            double cy = getHeight() / 2.0;
+            double scale = 1.0 + hoverLift * 0.014;
+            g2.translate(cx, cy - hoverLift * 2.0);
+            g2.scale(scale - Math.abs(tiltX) * 0.018, scale - Math.abs(tiltY) * 0.018);
+            g2.shear(tiltY * 0.014, -tiltX * 0.014);
+            g2.translate(-cx, -cy);
+            super.paint(g2);
+            g2.dispose();
+            return;
+        }
+        super.paint(g);
+    }
+
+    @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         if (getWidth() <= 0 || getHeight() <= 0) {
@@ -231,13 +263,13 @@ public class EventCard extends RoundedPanel {
         g2.setPaint(new GradientPaint(0, 0, Theme.VIOLET, getWidth(), 0, Theme.CYAN));
         g2.fillRoundRect(0, 0, getWidth(), 4, 4, 4);
 
-        if (hoverActive) {
+        if (hoverActive || hoverLift > 0.02f) {
             float radius = Math.max(getWidth(), getHeight()) * 0.72f;
             Point2D centre = new Point2D.Float(hoverX, hoverY);
             g2.setPaint(new RadialGradientPaint(centre, radius,
                     new float[]{0f, 0.55f, 1f},
-                    new Color[]{Theme.alpha(Color.WHITE, Theme.isDark() ? 34 : 58),
-                            Theme.alpha(Theme.VIOLET, 14), Theme.alpha(Theme.VIOLET, 0)}));
+                    new Color[]{Theme.alpha(Color.WHITE, Theme.isDark() ? 38 : 64),
+                            Theme.alpha(Theme.VIOLET, 18), Theme.alpha(Theme.VIOLET, 0)}));
             g2.fillRect(0, 0, getWidth(), getHeight());
         }
         if (ripple >= 0f) {
@@ -247,6 +279,32 @@ public class EventCard extends RoundedPanel {
             g2.fill(new Ellipse2D.Float(rippleX - radius, rippleY - radius, radius * 2, radius * 2));
         }
         g2.dispose();
+    }
+
+    private void ensureTiltAnimation() {
+        if (Motion.isReduced()) {
+            tiltX = 0f;
+            tiltY = 0f;
+            hoverLift = 0f;
+            return;
+        }
+        if (tiltAnimator != null && tiltAnimator.isRunning()) {
+            return;
+        }
+        tiltAnimator = new Timer(16, e -> {
+            float targetLift = hoverActive ? 1f : 0f;
+            tiltX += (targetTiltX - tiltX) * 0.24f;
+            tiltY += (targetTiltY - tiltY) * 0.24f;
+            hoverLift += (targetLift - hoverLift) * 0.24f;
+            if (!hoverActive && Math.abs(tiltX) < 0.01f && Math.abs(tiltY) < 0.01f && hoverLift < 0.01f) {
+                tiltX = 0f;
+                tiltY = 0f;
+                hoverLift = 0f;
+                ((Timer) e.getSource()).stop();
+            }
+            repaint();
+        });
+        tiltAnimator.start();
     }
 
     private void startRipple(int x, int y) {
@@ -273,6 +331,11 @@ public class EventCard extends RoundedPanel {
         hoverX = point.x;
         hoverY = point.y;
         hoverActive = true;
+        if (getWidth() > 0 && getHeight() > 0 && !Motion.isReduced()) {
+            targetTiltX = ((hoverX / (float) getWidth()) - 0.5f) * 2f;
+            targetTiltY = ((hoverY / (float) getHeight()) - 0.5f) * 2f;
+            ensureTiltAnimation();
+        }
         repaint();
     }
 

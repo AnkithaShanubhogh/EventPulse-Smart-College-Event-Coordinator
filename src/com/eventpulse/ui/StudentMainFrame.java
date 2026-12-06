@@ -4,6 +4,7 @@ import com.eventpulse.AppContext;
 import com.eventpulse.security.AccessControl;
 import com.eventpulse.security.Session;
 import com.eventpulse.ui.component.AuroraPanel;
+import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.CommandPalette;
 import com.eventpulse.ui.component.GradientPanel;
 import com.eventpulse.ui.component.NavButton;
@@ -46,10 +47,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Student workspace. It deliberately exposes only student pages; every service
  * it calls enforces the signed-in student's role and ownership.
+ *
+ * <p>Pages are built lazily on first visit so the workspace opens quickly even
+ * in the browser build.</p>
  */
 public class StudentMainFrame extends JFrame {
 
@@ -76,6 +81,8 @@ public class StudentMainFrame extends JFrame {
     private final JPanel cardPanel = new JPanel(cardLayout);
     private final Map<String, NavButton> navButtons = new LinkedHashMap<>();
     private final Map<String, Refreshable> refreshables = new LinkedHashMap<>();
+    private final Map<String, Supplier<JComponent>> cardFactories = new LinkedHashMap<>();
+    private final Map<String, JComponent> cards = new LinkedHashMap<>();
 
     private JLabel titleLabel;
     private JLabel subtitleLabel;
@@ -233,14 +240,24 @@ public class StudentMainFrame extends JFrame {
         titles.add(Box.createVerticalStrut(3));
         titles.add(subtitleLabel);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         right.setOpaque(false);
+        Chip searchChip = new Chip("Ctrl+K", Theme.TEXT, Theme.CARD);
+        searchChip.setOutlineColor(Theme.BORDER);
+        searchChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
+        searchChip.setOnClick(this::openPalette);
+        right.add(searchChip);
+        Chip accentChip = new Chip(Theme.accent().label(), Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
+        accentChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
+        accentChip.setToolTipText("Click to switch accent color palette");
+        accentChip.setOnClick(() -> switchAccent(Theme.nextAccent()));
+        right.add(accentChip);
         right.add(new ThemeSwitcher(false, this::switchTheme));
         RoundedPanel portalChip = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         portalChip.setFillColor(Theme.isDark() ? Theme.alpha(Theme.CYAN, 40) : new Color(0xE0FAF7));
         portalChip.setOutlineColor(null);
         portalChip.setArc(999);
-        portalChip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        portalChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
         portalChip.add(Ui.label("STUDENT PORTAL", 10, Font.BOLD,
                 Theme.isDark() ? Theme.CYAN : new Color(0x0E8C86)));
 
@@ -248,8 +265,8 @@ public class StudentMainFrame extends JFrame {
         dateChip.setFillColor(Theme.CARD);
         dateChip.setOutlineColor(Theme.BORDER);
         dateChip.setArc(999);
-        dateChip.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy"));
+        dateChip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy"));
         dateChip.add(Ui.label(today, 12, Font.BOLD, Theme.MUTED));
 
         right.add(portalChip);
@@ -261,33 +278,46 @@ public class StudentMainFrame extends JFrame {
         cardPanel.setOpaque(false);
         cardPanel.setBorder(BorderFactory.createEmptyBorder(6, 26, 22, 26));
 
-        StudentDashboardPanel dashboard = new StudentDashboardPanel(context, this::showCard);
-        ExploreEventsPanel explore = new ExploreEventsPanel(context, this::showCard);
-        EventCalendarPanel calendar = new EventCalendarPanel(context);
-        MyRegistrationsPanel registrations = new MyRegistrationsPanel(context, this::showCard);
-        MyAttendancePanel attendance = new MyAttendancePanel(context);
-        StudentProfilePanel profile = new StudentProfilePanel(context);
-
-        cardPanel.add(dashboard, "dashboard");
-        cardPanel.add(explore, "explore");
-        cardPanel.add(calendar, "calendar");
-        cardPanel.add(registrations, "registrations");
-        cardPanel.add(attendance, "attendance");
-        cardPanel.add(profile, "profile");
-
-        refreshables.put("dashboard", dashboard);
-        refreshables.put("explore", explore);
-        refreshables.put("calendar", calendar);
-        refreshables.put("registrations", registrations);
-        refreshables.put("attendance", attendance);
-        refreshables.put("profile", profile);
+        // Factories only: each screen is built when it is first opened.
+        registerCard("dashboard", () -> new StudentDashboardPanel(context, this::showCard));
+        registerCard("explore", () -> new ExploreEventsPanel(context, this::showCard));
+        registerCard("calendar", () -> new EventCalendarPanel(context, this::showCard));
+        registerCard("registrations", () -> new MyRegistrationsPanel(context, this::showCard));
+        registerCard("attendance", () -> new MyAttendancePanel(context));
+        registerCard("profile", () -> new StudentProfilePanel(context));
 
         pageLayer = PageFade.wrap(cardPanel);
         main.add(pageLayer, BorderLayout.CENTER);
         return main;
     }
 
+    private void registerCard(String key, Supplier<JComponent> factory) {
+        cardFactories.put(key, factory);
+    }
+
+    /** Creates the screen on first use, then reuses it for every later visit. */
+    private JComponent ensureCard(String key) {
+        JComponent existing = cards.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        Supplier<JComponent> factory = cardFactories.get(key);
+        if (factory == null) {
+            return null;
+        }
+        JComponent created = factory.get();
+        cards.put(key, created);
+        cardPanel.add(created, key);
+        if (created instanceof Refreshable refreshable) {
+            refreshables.put(key, refreshable);
+        }
+        return created;
+    }
+
     public void showCard(String key) {
+        if (ensureCard(key) == null) {
+            return;
+        }
         boolean switching = !key.equals(currentCard);
         currentCard = key;
         cardLayout.show(cardPanel, key);
@@ -326,17 +356,26 @@ public class StudentMainFrame extends JFrame {
     }
 
     private void openPalette() {
-        List<CommandPalette.Command> extras = List.of(
+        java.util.ArrayList<CommandPalette.Command> extras = new java.util.ArrayList<>(List.of(
                 new CommandPalette.Command("Appearance: Light", "Theme",
                         () -> switchTheme(Theme.Mode.LIGHT)),
                 new CommandPalette.Command("Appearance: Dark", "Theme",
                         () -> switchTheme(Theme.Mode.DARK)),
                 new CommandPalette.Command("Appearance: Follow system", "Theme",
                         () -> switchTheme(Theme.Mode.SYSTEM)),
-                new CommandPalette.Command("Cycle appearance", "Theme",
-                        () -> switchTheme(Theme.nextMode())),
-                new CommandPalette.Command("Log out", "Account", this::logout));
+                new CommandPalette.Command("Cycle accent color", "Color",
+                        () -> switchAccent(Theme.nextAccent())),
+                new CommandPalette.Command("Log out", "Account", this::logout)));
+        for (Theme.Accent accent : Theme.Accent.values()) {
+            extras.add(new CommandPalette.Command("Color: " + accent.label(), "Color",
+                    () -> switchAccent(accent)));
+        }
         CommandPalette.show(this, CommandPalette.navigationCommands(PAGES, this::showCard, extras));
+    }
+
+    private void switchAccent(Theme.Accent accent) {
+        Theme.setAccent(accent);
+        switchTheme(Theme.mode());
     }
 
     /** Rebuilds once if the desktop flips light/dark while System mode is active. */

@@ -17,6 +17,7 @@ import com.eventpulse.ui.component.SimpleTableModel;
 import com.eventpulse.ui.component.StatCard;
 import com.eventpulse.ui.component.StatusRenderer;
 import com.eventpulse.ui.component.ToastHost;
+import com.eventpulse.util.WebRuntime;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -325,6 +326,9 @@ public class ReportPanel extends JPanel implements Refreshable {
 
     private File chooseFile(String defaultName) {
         JFileChooser chooser = new JFileChooser();
+        if (WebRuntime.isWeb()) {
+            chooser.setCurrentDirectory(WebRuntime.downloadsDir());
+        }
         chooser.setDialogTitle("Save report");
         chooser.setSelectedFile(new File(defaultName));
         chooser.setFileFilter(new FileNameExtensionFilter("CSV files (*.csv)", "csv"));

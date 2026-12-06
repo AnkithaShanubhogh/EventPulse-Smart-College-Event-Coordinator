@@ -3,17 +3,26 @@ package com.eventpulse.ui.panel;
 import com.eventpulse.AppContext;
 import com.eventpulse.model.Event;
 import com.eventpulse.model.EventStatus;
+import com.eventpulse.model.Registration;
+import com.eventpulse.security.AccessControl;
 import com.eventpulse.ui.Refreshable;
 import com.eventpulse.ui.Theme;
 import com.eventpulse.ui.Ui;
 import com.eventpulse.ui.component.CardPanel;
+import com.eventpulse.ui.component.Chip;
+import com.eventpulse.ui.component.Confetti;
+import com.eventpulse.ui.component.EventDetailsDialog;
+import com.eventpulse.ui.component.GlowButton;
 import com.eventpulse.ui.component.RoundedPanel;
+import com.eventpulse.ui.component.ToastHost;
+import com.eventpulse.ui.component.WrapLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
@@ -37,12 +46,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
- * Read-only month view of the event programme. Every day cell shows its events
- * as tiny colour-coded chips, today is highlighted, and selecting a day reveals
- * its full list beneath the grid. Works for both the admin and student portals
- * because it only reads the event catalogue.
+ * Interactive month view of the event programme. Every day cell reacts to hover
+ * and shows colour-coded event chips; selecting a day reveals clickable event
+ * pills in the agenda strip that open full event details and portal actions.
  */
 public class EventCalendarPanel extends JPanel implements Refreshable {
 
@@ -50,17 +61,30 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
     private static final int WEEKS = 6;
 
     private final AppContext context;
+    private final Consumer<String> navigate;
 
     private final JLabel monthLabel = Ui.label(" ", 18, Font.BOLD, Theme.TEXT);
-    private final JLabel detail = Ui.label(" ", 12, Font.PLAIN, Theme.MUTED);
+    private final JLabel detailHeading = Ui.label("Select a day to see its events.", 12, Font.BOLD, Theme.TEXT);
+    private final JPanel detailPills = new JPanel(new WrapLayout(FlowLayout.LEFT, 8, 6));
     private final JPanel grid = new JPanel(new GridLayout(WEEKS, 7, 8, 8));
     private final List<DayCell> cells = new ArrayList<>();
 
+    private final Chip allFilter = new Chip("All", Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
+    private final Chip upcomingFilter = new Chip("Upcoming", Theme.VIOLET, Theme.ACCENT_LIGHT);
+    private final Chip completedFilter = new Chip("Completed", Theme.NEUTRAL, Theme.NEUTRAL_BG);
+    private final Chip cancelledFilter = new Chip("Cancelled", Theme.DANGER, Theme.DANGER_BG);
+
+    private EventStatus statusFilter;
     private YearMonth month = YearMonth.now();
     private LocalDate selected;
 
     public EventCalendarPanel(AppContext context) {
+        this(context, null);
+    }
+
+    public EventCalendarPanel(AppContext context, Consumer<String> navigate) {
         this.context = context;
+        this.navigate = navigate;
         setOpaque(false);
         setLayout(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
@@ -96,11 +120,17 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
 
         monthLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
-        JPanel legend = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         legend.setOpaque(false);
-        legend.add(dot(Theme.VIOLET, "Upcoming"));
-        legend.add(dot(Theme.DANGER, "Cancelled"));
-        legend.add(dot(Theme.NEUTRAL, "Completed"));
+        allFilter.setOnClick(() -> setStatusFilter(null));
+        upcomingFilter.setOnClick(() -> setStatusFilter(EventStatus.UPCOMING));
+        completedFilter.setOnClick(() -> setStatusFilter(EventStatus.COMPLETED));
+        cancelledFilter.setOnClick(() -> setStatusFilter(EventStatus.CANCELLED));
+        syncFilterChips();
+        legend.add(allFilter);
+        legend.add(upcomingFilter);
+        legend.add(completedFilter);
+        legend.add(cancelledFilter);
 
         toolbar.add(nav, BorderLayout.WEST);
         toolbar.add(monthLabel, BorderLayout.CENTER);
@@ -129,23 +159,28 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
     }
 
     private JPanel buildDetailCard() {
-        RoundedPanel card = new RoundedPanel(new BorderLayout(10, 0));
+        RoundedPanel card = new RoundedPanel(new BorderLayout(12, 4));
         card.setArc(16);
         card.setFillColor(Theme.CARD);
         card.setOutlineColor(Theme.BORDER);
-        card.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
-        detail.setText("Select a day to see its events.");
-        card.add(detail, BorderLayout.CENTER);
+        card.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        detailPills.setOpaque(false);
+        card.add(detailHeading, BorderLayout.NORTH);
+        card.add(detailPills, BorderLayout.CENTER);
         return card;
     }
 
-    private JPanel dot(Color color, String text) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        row.setOpaque(false);
-        JLabel marker = Ui.label("\u25CF", 10, Font.BOLD, color);
-        row.add(marker);
-        row.add(Ui.label(text, 10, Font.PLAIN, Theme.MUTED));
-        return row;
+    private void setStatusFilter(EventStatus filter) {
+        statusFilter = filter;
+        syncFilterChips();
+        rebuild();
+    }
+
+    private void syncFilterChips() {
+        allFilter.setSelected(statusFilter == null);
+        upcomingFilter.setSelected(statusFilter == EventStatus.UPCOMING);
+        completedFilter.setSelected(statusFilter == EventStatus.COMPLETED);
+        cancelledFilter.setSelected(statusFilter == EventStatus.CANCELLED);
     }
 
     private void shift(int months) {
@@ -165,6 +200,9 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
         Map<LocalDate, List<Event>> byDate = new HashMap<>();
         try {
             for (Event event : context.eventService.listEvents()) {
+                if (statusFilter != null && event.getStatus() != statusFilter) {
+                    continue;
+                }
                 byDate.computeIfAbsent(event.getEventDate(), key -> new ArrayList<>()).add(event);
             }
         } catch (Exception ignored) {
@@ -203,27 +241,85 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
     }
 
     private void updateDetail(LocalDate date, List<Event> events) {
+        detailPills.removeAll();
         if (date == null) {
-            detail.setText("Select a day to see its events.");
+            detailHeading.setText("Select a day to inspect its events and take quick actions.");
+            detailPills.revalidate();
+            detailPills.repaint();
             return;
         }
         String heading = date.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale.ENGLISH));
         if (events.isEmpty()) {
-            detail.setText("<html><b>" + heading + "</b> \u00b7 no events scheduled</html>");
+            detailHeading.setText(heading + "  \u00b7  no events scheduled");
+            detailPills.revalidate();
+            detailPills.repaint();
             return;
         }
-        StringBuilder html = new StringBuilder("<html><b>").append(heading).append("</b>");
+        detailHeading.setText(heading + "  \u00b7  click an event to view details");
         for (Event event : events) {
-            html.append("&nbsp;&nbsp;\u25CF&nbsp;<b>").append(escape(event.getEventName())).append("</b>")
-                    .append(" &middot; ").append(escape(event.getVenue()))
-                    .append(" &middot; ").append(event.getStatus().label());
+            int count = context.registrationService == null ? 0
+                    : context.registrationService.confirmedCount(event.getEventId());
+            int left = Math.max(0, event.getCapacity() - count);
+            String label = event.getEventName() + "  \u2022  " + event.getVenue()
+                    + (event.getStatus() == EventStatus.UPCOMING ? "  (" + left + " left)" : "");
+            Color fg = statusColour(event.getStatus());
+            Color bg = switch (event.getStatus()) {
+                case UPCOMING -> Theme.ACCENT_LIGHT;
+                case COMPLETED -> Theme.NEUTRAL_BG;
+                case CANCELLED -> Theme.DANGER_BG;
+            };
+            Chip pill = new Chip(label, fg, bg);
+            pill.setOnClick(() -> openEvent(event, count));
+            detailPills.add(pill);
         }
-        html.append("</html>");
-        detail.setText(html.toString());
+        detailPills.revalidate();
+        detailPills.repaint();
     }
 
-    private static String escape(String text) {
-        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    private void openEvent(Event event, int registered) {
+        boolean isStudent = AccessControl.current() != null && AccessControl.current().isStudent();
+        boolean alreadyRegistered = false;
+        List<EventDetailsDialog.Action> actions = new ArrayList<>();
+        if (isStudent) {
+            String studentId = AccessControl.current().accountId();
+            Set<String> mine = context.registrationService.registrationsForStudent(studentId).stream()
+                    .filter(Registration::isConfirmed)
+                    .map(Registration::getEventId)
+                    .collect(Collectors.toSet());
+            alreadyRegistered = mine.contains(event.getEventId());
+            if (alreadyRegistered && navigate != null) {
+                actions.add(new EventDetailsDialog.Action("View my registration",
+                        GlowButton.Style.PRIMARY, () -> navigate.accept("registrations")));
+            } else if (!alreadyRegistered && event.getStatus() == EventStatus.UPCOMING
+                    && registered < event.getCapacity()) {
+                actions.add(new EventDetailsDialog.Action("Reserve my seat",
+                        GlowButton.Style.PRIMARY, () -> registerStudent(event)));
+            }
+        } else if (navigate != null) {
+            actions.add(new EventDetailsDialog.Action("Manage in Events",
+                    GlowButton.Style.PRIMARY, () -> navigate.accept("events")));
+            actions.add(new EventDetailsDialog.Action("Mark attendance",
+                    GlowButton.Style.SECONDARY, () -> navigate.accept("attendance")));
+        }
+        EventDetailsDialog.show(this, event, registered, alreadyRegistered, actions);
+    }
+
+    private void registerStudent(Event event) {
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Reserve your seat for \"" + event.getEventName() + "\"?",
+                "Confirm registration", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            context.registrationService.registerForStudent(
+                    AccessControl.current().accountId(), event.getEventId());
+            ToastHost.success(this, "You are registered for \"" + event.getEventName() + "\".");
+            Confetti.burst(this);
+            rebuild();
+        } catch (Exception ex) {
+            ToastHost.error(this, ex.getMessage());
+        }
     }
 
     private static Color statusColour(EventStatus status) {
@@ -234,20 +330,19 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
         };
     }
 
-    /** One rounded day tile with the date and up to a few event chips. */
+    /** One rounded day tile with hover highlight, date and event chips. */
     private final class DayCell extends RoundedPanel {
 
         private final LocalDate date;
-        private final List<Event> events;
         private final boolean inMonth;
         private final boolean today;
         private boolean selected;
+        private boolean hovered;
 
         private DayCell(LocalDate date, List<Event> events, boolean inMonth,
                         boolean today, boolean selected) {
             super();
             this.date = date;
-            this.events = events;
             this.inMonth = inMonth;
             this.today = today;
             this.selected = selected;
@@ -286,6 +381,20 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
                 add(more);
             }
             applyColours();
+
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hovered = true;
+                    applyColours();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = false;
+                    applyColours();
+                }
+            });
         }
 
         private void refreshSelection() {
@@ -300,16 +409,16 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
         private void applyColours() {
             if (!inMonth) {
                 setFillColor(Theme.isDark() ? Theme.alpha(Theme.CARD, 90) : new Color(0xFAFBFF));
-                setOutlineColor(null);
+                setOutlineColor(hovered ? Theme.BORDER : null);
             } else if (selected) {
                 setFillColor(Theme.isDark() ? Theme.alpha(Theme.VIOLET, 48) : Theme.ACCENT_LIGHT);
                 setOutlineColor(Theme.VIOLET);
             } else if (today) {
                 setFillColor(Theme.isDark() ? Theme.alpha(Theme.CYAN, 26) : new Color(0xE6FBF9));
-                setOutlineColor(Theme.alpha(Theme.CYAN, 170));
+                setOutlineColor(hovered ? Theme.CYAN : Theme.alpha(Theme.CYAN, 170));
             } else {
-                setFillColor(Theme.CARD);
-                setOutlineColor(Theme.BORDER);
+                setFillColor(hovered ? Theme.CARD_ALT : Theme.CARD);
+                setOutlineColor(hovered ? Theme.alpha(Theme.VIOLET, 150) : Theme.BORDER);
             }
         }
 

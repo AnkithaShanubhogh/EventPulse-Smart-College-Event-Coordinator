@@ -207,6 +207,22 @@
   .step code { color: var(--cyan); background: rgba(41,217,208,.08); padding: 2px 6px; border-radius: 6px; font-size: 12.5px; }
   @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
 
+  /* ---------- browser callout ---------- */
+  .browser-callout {
+    display: flex; gap: 22px; align-items: center; justify-content: space-between;
+    padding: 24px 26px; margin: 0 0 34px; border-radius: 18px;
+    border: 1px solid rgba(41, 217, 208, 0.3);
+    background:
+      radial-gradient(420px 180px at 0% 0%, rgba(41, 217, 208, 0.14), transparent 70%),
+      linear-gradient(160deg, rgba(121, 102, 245, 0.14), rgba(13, 19, 34, 0.8));
+  }
+  .browser-callout h3 { margin: 0 0 6px; font-size: 19px; letter-spacing: -0.3px; }
+  .browser-callout p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 620px; }
+  .browser-callout .btn { flex: none; }
+  @media (max-width: 760px) {
+    .browser-callout { flex-direction: column; align-items: flex-start; }
+  }
+
   /* ---------- accounts ---------- */
   .accounts {
     display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; align-items: stretch;
@@ -260,8 +276,9 @@
       <a href="#features">Features</a>
       <a href="#screenshots">Screenshots</a>
       <a href="#install">Install</a>
+      <a href="play/">Web app</a>
       <a href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator" target="_blank" rel="noopener">GitHub</a>
-      <a class="nav-cta" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip">Download</a>
+      <a class="nav-cta" href="play/">Open app</a>
     </nav>
   </div>
 </header>
@@ -271,15 +288,19 @@
   <!-- HERO -->
   <div class="wrap hero">
     <div>
-      <span class="pill"><i></i> Java Swing · Windows · Free</span>
+      <span class="pill"><i></i> Java Swing · Browser + Windows · Free</span>
       <h1><span class="grad">EventPulse</span></h1>
       <p class="subtitle">Smart College Event Coordinator</p>
       <p class="lede">
         Plan events, manage registrations, mark attendance, issue certificates and export reports —
-        with a separate student portal. A polished desktop app that runs entirely on your PC.
+        with a separate student portal. Open it in your browser right now, or install the desktop app.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip">
+        <a class="btn btn-primary" href="play/">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          Open in your browser
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Download for Windows
         </a>
@@ -289,9 +310,9 @@
         </a>
       </div>
       <p class="meta">
-        <span>39 MB ZIP</span>
-        <span>Windows 10 / 11 · 64-bit</span>
-        <span>Java bundled</span>
+        <span>No install in the browser</span>
+        <span>First load downloads the Java runtime</span>
+        <span>Windows app: 39 MB ZIP</span>
         <span>No account required</span>
       </p>
     </div>
@@ -390,9 +411,20 @@
   <!-- INSTALL -->
   <section id="install">
     <div class="wrap">
-      <p class="eyebrow">Up and running in a minute</p>
-      <h2>Install on Windows</h2>
-      <p class="section-lede">The download is a portable ZIP with Java included. Nothing else to install.</p>
+      <p class="eyebrow">Two ways to run it</p>
+      <h2>Open in your browser, or install on Windows</h2>
+      <p class="section-lede">The browser version is the fastest way to try EventPulse. The Windows app adds real files, MySQL and offline use.</p>
+
+      <div class="browser-callout">
+        <div>
+          <h3>Launch the web app</h3>
+          <p>No download and no Java install. EventPulse runs entirely in your tab with CheerpJ; events, accounts and logins stay in this browser.</p>
+        </div>
+        <a class="btn btn-primary" href="play/">Open EventPulse</a>
+      </div>
+
+      <h3 style="margin:0 0 6px;font-size:22px;letter-spacing:-.4px">Windows desktop app</h3>
+      <p class="section-lede" style="margin-bottom:34px">The portable ZIP has Java included, so nothing else needs installing.</p>
 
       <div class="steps">
         <div class="step">
@@ -441,13 +473,13 @@
     <div class="wrap">
       <div class="final">
         <h2>Ready when your event cell is</h2>
-        <p>Download EventPulse and run your next fest, workshop or seminar from one place.</p>
+        <p>Open EventPulse in your browser in seconds, or download the desktop app for offline use.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip">
-            Download EventPulse
+          <a class="btn btn-primary" href="play/">
+            Open the web app
           </a>
-          <a class="btn btn-ghost" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest" target="_blank" rel="noopener">
-            All releases
+          <a class="btn btn-ghost" href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip">
+            Download for Windows
           </a>
         </div>
       </div>
@@ -461,6 +493,8 @@
       <a class="brand" style="gap:8px" href="#top"><img src="assets/eventpulse.ico" alt="" style="width:24px;height:24px"> <span><b>Event</b>Pulse</span></a>
     </div>
     <div>
+      <a href="play/">Web app</a>
+      <span class="dot-sep">·</span>
       <a href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator" target="_blank" rel="noopener">GitHub</a>
       <span class="dot-sep">·</span>
       <a href="https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest" target="_blank" rel="noopener">Releases</a>

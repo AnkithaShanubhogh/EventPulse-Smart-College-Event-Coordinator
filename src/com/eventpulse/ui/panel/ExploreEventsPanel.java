@@ -9,8 +9,10 @@ import com.eventpulse.ui.Refreshable;
 import com.eventpulse.ui.Theme;
 import com.eventpulse.ui.Ui;
 import com.eventpulse.ui.component.CardPanel;
+import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.Confetti;
 import com.eventpulse.ui.component.EventCard;
+import com.eventpulse.ui.component.EventDetailsDialog;
 import com.eventpulse.ui.component.GlowButton;
 import com.eventpulse.ui.component.MessageLabel;
 import com.eventpulse.ui.component.ToastHost;
@@ -53,6 +55,10 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
     private final JComboBox<String> categoryBox = new JComboBox<>();
     private final JComboBox<String> availabilityBox = new JComboBox<>(new String[]{
             "All events", "Seats available", "Already registered", "Completed"});
+    private final Chip allChip = new Chip("All", Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
+    private final Chip openChip = new Chip("Seats available", Theme.SUCCESS, Theme.SUCCESS_BG);
+    private final Chip mineChip = new Chip("Registered", Theme.INFO, Theme.INFO_BG);
+    private final Chip doneChip = new Chip("Completed", Theme.NEUTRAL, Theme.NEUTRAL_BG);
     private final JLabel countLabel = Ui.label(" ", 12, Font.PLAIN, Theme.MUTED);
     private final MessageLabel message = new MessageLabel();
 
@@ -93,7 +99,23 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
                 loadEvents();
             }
         });
-        availabilityBox.addActionListener(e -> loadEvents());
+        availabilityBox.addActionListener(e -> {
+            syncScopeChips();
+            loadEvents();
+        });
+        allChip.setOnClick(() -> availabilityBox.setSelectedItem("All events"));
+        openChip.setOnClick(() -> availabilityBox.setSelectedItem("Seats available"));
+        mineChip.setOnClick(() -> availabilityBox.setSelectedItem("Already registered"));
+        doneChip.setOnClick(() -> availabilityBox.setSelectedItem("Completed"));
+        syncScopeChips();
+    }
+
+    private void syncScopeChips() {
+        String scope = String.valueOf(availabilityBox.getSelectedItem());
+        allChip.setSelected("All events".equals(scope));
+        openChip.setSelected("Seats available".equals(scope));
+        mineChip.setSelected("Already registered".equals(scope));
+        doneChip.setSelected("Completed".equals(scope));
     }
 
     private JPanel buildToolbar() {
@@ -118,9 +140,16 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
         row.add(filters, BorderLayout.EAST);
         content.add(row, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new BorderLayout());
+        JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setOpaque(false);
-        footer.add(countLabel, BorderLayout.WEST);
+        JPanel quickChips = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        quickChips.setOpaque(false);
+        quickChips.add(allChip);
+        quickChips.add(openChip);
+        quickChips.add(mineChip);
+        quickChips.add(doneChip);
+        quickChips.add(countLabel);
+        footer.add(quickChips, BorderLayout.WEST);
         footer.add(message, BorderLayout.EAST);
         content.add(footer, BorderLayout.SOUTH);
 
@@ -232,8 +261,10 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
         grid.removeAll();
         for (Event event : events) {
             int registered = confirmedByEvent.getOrDefault(event.getEventId(), 0);
+            boolean alreadyRegistered = registeredEventIds.contains(event.getEventId());
             EventCard card = new EventCard(event, registered);
-            configureAction(card, event, registered, registeredEventIds.contains(event.getEventId()));
+            card.setOnSelect(clicked -> openDetails(clicked, registered, alreadyRegistered));
+            configureAction(card, event, registered, alreadyRegistered);
             grid.add(card);
         }
         boolean empty = events.isEmpty();
@@ -262,7 +293,7 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
             return;
         }
         if (alreadyRegistered) {
-            card.setAction("Registered  \u2713", GlowButton.Style.SECONDARY,
+            card.setAction("Registered", GlowButton.Style.SECONDARY,
                     () -> navigate.accept("registrations"));
             return;
         }
@@ -272,6 +303,18 @@ public class ExploreEventsPanel extends JPanel implements Refreshable {
             return;
         }
         card.setAction("Register", GlowButton.Style.PRIMARY, () -> register(event));
+    }
+
+    private void openDetails(Event event, int registered, boolean alreadyRegistered) {
+        List<EventDetailsDialog.Action> actions = new ArrayList<>();
+        if (alreadyRegistered) {
+            actions.add(new EventDetailsDialog.Action("View my registration",
+                    GlowButton.Style.PRIMARY, () -> navigate.accept("registrations")));
+        } else if (event.getStatus() == EventStatus.UPCOMING && registered < event.getCapacity()) {
+            actions.add(new EventDetailsDialog.Action("Reserve my seat",
+                    GlowButton.Style.PRIMARY, () -> register(event)));
+        }
+        EventDetailsDialog.show(this, event, registered, alreadyRegistered, actions);
     }
 
     private void register(Event event) {

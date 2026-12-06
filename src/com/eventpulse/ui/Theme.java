@@ -11,6 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import com.eventpulse.util.PreferenceSupport;
+import com.eventpulse.util.WebRuntime;
+
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,8 +65,65 @@ public final class Theme {
         }
     }
 
-    private static final Preferences PREFS = Preferences.userRoot().node("com/eventpulse/appearance");
+    /** Curated dual-tone accent palette for brand highlights, charts and 3D effects. */
+    public enum Accent {
+        COSMIC("Cosmic Violet", new Color(0x7966F5), new Color(0x29D9D0),
+                new Color(0x6151D9), new Color(0xA99BFF), new Color(0xEDEBFF), new Color(0x262142)),
+        OCEAN("Ocean Pulse", new Color(0x2563EB), new Color(0x22D3EE),
+                new Color(0x1D4ED8), new Color(0x60A5FA), new Color(0xE8F1FF), new Color(0x162544)),
+        EMERALD("Emerald Aurora", new Color(0x10B981), new Color(0x38BDF8),
+                new Color(0x059669), new Color(0x34D399), new Color(0xE4FAF2), new Color(0x11332B)),
+        CORAL("Sunset Coral", new Color(0xF43F5E), new Color(0xFB923C),
+                new Color(0xE11D48), new Color(0xFB7185), new Color(0xFFE9EE), new Color(0x3A1824)),
+        GOLD("Royal Gold", new Color(0xD97706), new Color(0xFBBF24),
+                new Color(0xB45309), new Color(0xF59E0B), new Color(0xFEF3C7), new Color(0x362811));
+
+        private final String label;
+        private final Color primary;
+        private final Color secondary;
+        private final Color lightDark;
+        private final Color darkAccent;
+        private final Color lightBg;
+        private final Color darkBg;
+
+        Accent(String label, Color primary, Color secondary, Color lightDark,
+               Color darkAccent, Color lightBg, Color darkBg) {
+            this.label = label;
+            this.primary = primary;
+            this.secondary = secondary;
+            this.lightDark = lightDark;
+            this.darkAccent = darkAccent;
+            this.lightBg = lightBg;
+            this.darkBg = darkBg;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public Color primary() {
+            return primary;
+        }
+
+        public Color secondary() {
+            return secondary;
+        }
+
+        public static Accent parse(String value) {
+            if (value == null || value.isBlank()) {
+                return COSMIC;
+            }
+            try {
+                return valueOf(value.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                return COSMIC;
+            }
+        }
+    }
+
+    private static final Preferences PREFS = PreferenceSupport.node("com/eventpulse/appearance");
     private static final String MODE_KEY = "mode";
+    private static final String ACCENT_KEY = "accent";
 
     // Core brand palette (accent colours are shared by both themes).
     public static Color NAVY = new Color(0x101827);
@@ -108,6 +168,7 @@ public final class Theme {
     private static final String FONT_FAMILY = chooseFont();
 
     private static Mode currentMode = loadMode();
+    private static Accent currentAccent = loadAccent();
     private static boolean darkActive;
 
     static {
@@ -143,6 +204,27 @@ public final class Theme {
         return currentMode;
     }
 
+    public static Accent accent() {
+        return currentAccent;
+    }
+
+    public static void setAccent(Accent accent) {
+        currentAccent = accent == null ? Accent.COSMIC : accent;
+        if (PREFS != null) {
+            try {
+                PREFS.put(ACCENT_KEY, currentAccent.name());
+            } catch (RuntimeException ignored) {
+                // In-memory choice still applies when preferences cannot be saved.
+            }
+        }
+        install(currentMode);
+    }
+
+    public static Accent nextAccent() {
+        Accent[] all = Accent.values();
+        return all[(currentAccent.ordinal() + 1) % all.length];
+    }
+
     /** The appearance actually in use after resolving {@link Mode#SYSTEM}. */
     public static boolean isDark() {
         return darkActive;
@@ -165,7 +247,13 @@ public final class Theme {
     /** Persists the preference without re-installing it. */
     public static void setMode(Mode mode) {
         currentMode = mode == null ? Mode.SYSTEM : mode;
-        PREFS.put(MODE_KEY, currentMode.name());
+        if (PREFS != null) {
+            try {
+                PREFS.put(MODE_KEY, currentMode.name());
+            } catch (RuntimeException ignored) {
+                // The in-memory choice still applies when storage is unavailable.
+            }
+        }
     }
 
     public static Font font(int style, int size) {
@@ -185,8 +273,9 @@ public final class Theme {
     }
 
     private static void applyPalette(boolean dark) {
-        VIOLET = new Color(0x7966F5);
-        CYAN = new Color(0x29D9D0);
+        Accent palette = currentAccent == null ? Accent.COSMIC : currentAccent;
+        VIOLET = palette.primary();
+        CYAN = palette.secondary();
         NAVY = new Color(0x101827);
         INDIGO = new Color(0x20213D);
 
@@ -204,8 +293,8 @@ public final class Theme {
             FAINT = new Color(0x6B7A90);
 
             ACCENT = VIOLET;
-            ACCENT_DARK = new Color(0xA99BFF);
-            ACCENT_LIGHT = new Color(0x262142);
+            ACCENT_DARK = palette.darkAccent;
+            ACCENT_LIGHT = palette.darkBg;
 
             NEUTRAL = new Color(0x94A3B8);
             NEUTRAL_BG = new Color(0x26314A);
@@ -238,8 +327,8 @@ public final class Theme {
             FAINT = new Color(0xAAB5C6);
 
             ACCENT = VIOLET;
-            ACCENT_DARK = new Color(0x6151D9);
-            ACCENT_LIGHT = new Color(0xEDEBFF);
+            ACCENT_DARK = palette.lightDark;
+            ACCENT_LIGHT = palette.lightBg;
 
             NEUTRAL = new Color(0x8491A5);
             NEUTRAL_BG = new Color(0xEFF2F7);
@@ -316,10 +405,24 @@ public final class Theme {
     }
 
     private static Mode loadMode() {
+        if (PREFS == null) {
+            return Mode.SYSTEM;
+        }
         try {
             return Mode.parse(PREFS.get(MODE_KEY, Mode.SYSTEM.name()));
         } catch (Exception ex) {
             return Mode.SYSTEM;
+        }
+    }
+
+    private static Accent loadAccent() {
+        if (PREFS == null) {
+            return Accent.COSMIC;
+        }
+        try {
+            return Accent.parse(PREFS.get(ACCENT_KEY, Accent.COSMIC.name()));
+        } catch (Exception ex) {
+            return Accent.COSMIC;
         }
     }
 
@@ -328,6 +431,10 @@ public final class Theme {
      * dependencies. Falls back to the light theme when it cannot be read.
      */
     public static boolean systemPrefersDark() {
+        if (WebRuntime.isWeb()) {
+            // The browser has no registry or desktop settings to query.
+            return false;
+        }
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         try {
             if (os.contains("win")) {
@@ -369,6 +476,11 @@ public final class Theme {
     }
 
     private static String chooseFont() {
+        if (WebRuntime.isWeb()) {
+            // Font enumeration is expensive in CheerpJ; the logical font maps
+            // to the browser's UI font instead.
+            return Font.SANS_SERIF;
+        }
         List<String> preferred = Arrays.asList("Segoe UI Variable", "Segoe UI", "Inter",
                 "Nunito Sans", "Calibri");
         String[] available = GraphicsEnvironment.getLocalGraphicsEnvironment()

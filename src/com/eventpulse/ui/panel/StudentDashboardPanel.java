@@ -14,6 +14,7 @@ import com.eventpulse.ui.Ui;
 import com.eventpulse.ui.component.CardPanel;
 import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.DonutChart;
+import com.eventpulse.ui.component.Hero3DPanel;
 import com.eventpulse.ui.component.RoundedPanel;
 import com.eventpulse.ui.component.SimpleTableModel;
 import com.eventpulse.ui.component.StatCard;
@@ -29,6 +30,7 @@ import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -36,6 +38,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -157,12 +161,24 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
         actions.add(mine);
         actions.add(Box.createVerticalGlue());
 
-        hero.add(text, BorderLayout.CENTER);
+        Hero3DPanel pulse3d = new Hero3DPanel(true);
+        pulse3d.setPreferredSize(new Dimension(170, 112));
+
+        hero.add(text, BorderLayout.WEST);
+        hero.add(pulse3d, BorderLayout.CENTER);
         hero.add(actions, BorderLayout.EAST);
         return hero;
     }
 
     private JPanel buildStats() {
+        registrationsCard.setOnClick(() -> navigate.accept("registrations"));
+        upcomingCard.setOnClick(() -> navigate.accept("explore"));
+        presentCard.setOnClick(() -> navigate.accept("attendance"));
+        rateCard.setOnClick(() -> navigate.accept("attendance"));
+        presentChip.setOnClick(() -> navigate.accept("attendance"));
+        absentChip.setOnClick(() -> navigate.accept("attendance"));
+        unmarkedChip.setOnClick(() -> navigate.accept("attendance"));
+
         JPanel stats = new JPanel(new GridLayout(1, 4, 16, 0));
         stats.setOpaque(false);
         stats.add(registrationsCard);
@@ -178,6 +194,14 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
         upcomingTable.getColumnModel().getColumn(1).setCellRenderer(Ui.dateRenderer());
         upcomingTable.getColumnModel().getColumn(0).setPreferredWidth(220);
         upcomingTable.getColumnModel().getColumn(2).setPreferredWidth(160);
+        upcomingTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && upcomingTable.getSelectedRow() >= 0) {
+                    navigate.accept("registrations");
+                }
+            }
+        });
 
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setOpaque(false);
@@ -335,8 +359,14 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
         for (ParticipantRow row : recent) {
             Color tone = row.attendanceStatus().name().equals("PRESENT") ? Theme.SUCCESS
                     : row.attendanceStatus().name().equals("ABSENT") ? Theme.DANGER : Theme.VIOLET;
-            JPanel entry = new JPanel(new BorderLayout(10, 0));
-            entry.setOpaque(false);
+            String target = row.attendanceStatus().name().equals("UNMARKED")
+                    ? "registrations" : "attendance";
+            RoundedPanel entry = new RoundedPanel(new BorderLayout(10, 0));
+            entry.setFillColor(Theme.CARD);
+            entry.setOutlineColor(null);
+            entry.setArc(10);
+            entry.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            entry.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             entry.setAlignmentX(Component.LEFT_ALIGNMENT);
             entry.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
 
@@ -346,6 +376,9 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
             dot.setArc(999);
             dot.setPreferredSize(new Dimension(9, 9));
             dot.setMaximumSize(new Dimension(9, 9));
+            JPanel dotWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 5));
+            dotWrap.setOpaque(false);
+            dotWrap.add(dot);
 
             JPanel text = new JPanel();
             text.setOpaque(false);
@@ -354,8 +387,24 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
             text.add(Ui.label(row.attendanceStatus().label() + "  |  "
                     + DateUtil.display(row.registrationDate()), 11, Font.PLAIN, Theme.MUTED));
 
-            entry.add(dot, BorderLayout.WEST);
+            entry.add(dotWrap, BorderLayout.WEST);
             entry.add(text, BorderLayout.CENTER);
+            entry.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    entry.setFillColor(Theme.CARD_ALT);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    entry.setFillColor(Theme.CARD);
+                }
+
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    navigate.accept(target);
+                }
+            });
             timeline.add(entry);
             timeline.add(Box.createVerticalStrut(4));
         }

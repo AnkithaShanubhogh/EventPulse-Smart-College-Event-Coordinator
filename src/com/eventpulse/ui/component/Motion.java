@@ -1,5 +1,8 @@
 package com.eventpulse.ui.component;
 
+import com.eventpulse.util.PreferenceSupport;
+import com.eventpulse.util.WebRuntime;
+
 import java.util.prefs.Preferences;
 
 /**
@@ -12,7 +15,7 @@ import java.util.prefs.Preferences;
  */
 public final class Motion {
 
-    private static final Preferences PREFS = Preferences.userRoot().node("com/eventpulse/appearance");
+    private static final Preferences PREFS = PreferenceSupport.node("com/eventpulse/appearance");
     private static final String KEY = "reduceMotion";
 
     private static volatile boolean reduced = load();
@@ -28,14 +31,24 @@ public final class Motion {
     /** Persists and applies the preference immediately. */
     public static void setReduced(boolean value) {
         reduced = value;
-        try {
-            PREFS.putBoolean(KEY, value);
-        } catch (RuntimeException ignored) {
-            // Preferences are best-effort; the in-memory flag still works.
+        if (PREFS != null) {
+            try {
+                PREFS.putBoolean(KEY, value);
+            } catch (RuntimeException ignored) {
+                // Preferences are best-effort; the in-memory flag still works.
+            }
         }
     }
 
     private static boolean load() {
+        if (WebRuntime.isWeb()) {
+            // Swing animation loops are far too expensive under CheerpJ, so the
+            // browser build starts calm and stays responsive.
+            return true;
+        }
+        if (PREFS == null) {
+            return false;
+        }
         try {
             return PREFS.getBoolean(KEY, false);
         } catch (RuntimeException ex) {

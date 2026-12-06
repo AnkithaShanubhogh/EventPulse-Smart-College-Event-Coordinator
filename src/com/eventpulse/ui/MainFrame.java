@@ -4,6 +4,7 @@ import com.eventpulse.AppContext;
 import com.eventpulse.security.AccessControl;
 import com.eventpulse.security.Session;
 import com.eventpulse.ui.component.AuroraPanel;
+import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.CommandPalette;
 import com.eventpulse.ui.component.GradientPanel;
 import com.eventpulse.ui.component.NavButton;
@@ -51,8 +52,15 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
-/** Administrator workspace: dark gradient sidebar with a CardLayout content area. */
+/**
+ * Administrator workspace: dark gradient sidebar with a CardLayout content area.
+ *
+ * <p>Pages are built the first time they are opened rather than all up front.
+ * That keeps sign-in fast, saves memory, and matters a great deal in the
+ * browser build where constructing every Swing screen at once is expensive.</p>
+ */
 public class MainFrame extends JFrame {
 
     private static final Map<String, String[]> PAGES = new LinkedHashMap<>();
@@ -82,6 +90,8 @@ public class MainFrame extends JFrame {
     private final JPanel cardPanel = new JPanel(cardLayout);
     private final Map<String, NavButton> navButtons = new LinkedHashMap<>();
     private final Map<String, Refreshable> refreshables = new LinkedHashMap<>();
+    private final Map<String, Supplier<JComponent>> cardFactories = new LinkedHashMap<>();
+    private final Map<String, JComponent> cards = new LinkedHashMap<>();
 
     private JLabel titleLabel;
     private JLabel subtitleLabel;
@@ -241,22 +251,32 @@ public class MainFrame extends JFrame {
         titles.add(Box.createVerticalStrut(3));
         titles.add(subtitleLabel);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         right.setOpaque(false);
+        Chip searchChip = new Chip("Ctrl+K", Theme.TEXT, Theme.CARD);
+        searchChip.setOutlineColor(Theme.BORDER);
+        searchChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
+        searchChip.setOnClick(this::openPalette);
+        right.add(searchChip);
+        Chip accentChip = new Chip(Theme.accent().label(), Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
+        accentChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
+        accentChip.setToolTipText("Click to switch accent color palette");
+        accentChip.setOnClick(() -> switchAccent(Theme.nextAccent()));
+        right.add(accentChip);
         right.add(new ThemeSwitcher(false, this::switchTheme));
         RoundedPanel portalChip = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         portalChip.setFillColor(Theme.ACCENT_LIGHT);
         portalChip.setOutlineColor(null);
         portalChip.setArc(999);
-        portalChip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        portalChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
         portalChip.add(Ui.label("ADMIN PORTAL", 10, Font.BOLD, Theme.ACCENT_DARK));
 
         RoundedPanel dateChip = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         dateChip.setFillColor(Theme.CARD);
         dateChip.setOutlineColor(Theme.BORDER);
         dateChip.setArc(999);
-        dateChip.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy"));
+        dateChip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy"));
         dateChip.add(Ui.label(today, 12, Font.BOLD, Theme.MUTED));
 
         right.add(portalChip);
@@ -268,42 +288,52 @@ public class MainFrame extends JFrame {
         cardPanel.setOpaque(false);
         cardPanel.setBorder(BorderFactory.createEmptyBorder(6, 26, 22, 26));
 
-        DashboardPanel dashboard = new DashboardPanel(context.reportService, this::showCard);
-        EventCalendarPanel calendar = new EventCalendarPanel(context);
-        EventPanel events = new EventPanel(context.eventService, context.registrationService);
-        RegistrationPanel registration = new RegistrationPanel(context.registrationService,
-                context.eventService, context.participantService);
-        ParticipantPanel participants = new ParticipantPanel(context.participantService,
-                context.eventService, context.registrationService, context.studentService);
-        AttendancePanel attendance = new AttendancePanel(context.attendanceService,
-                context.eventService);
-        ReportPanel reports = new ReportPanel(context.reportService);
-        SettingsPanel settings = new SettingsPanel(context, this::switchTheme);
-
-        cardPanel.add(dashboard, "dashboard");
-        cardPanel.add(calendar, "calendar");
-        cardPanel.add(events, "events");
-        cardPanel.add(registration, "register");
-        cardPanel.add(participants, "participants");
-        cardPanel.add(attendance, "attendance");
-        cardPanel.add(reports, "reports");
-        cardPanel.add(settings, "settings");
-
-        refreshables.put("dashboard", dashboard);
-        refreshables.put("calendar", calendar);
-        refreshables.put("events", events);
-        refreshables.put("register", registration);
-        refreshables.put("participants", participants);
-        refreshables.put("attendance", attendance);
-        refreshables.put("reports", reports);
-        refreshables.put("settings", settings);
+        // Factories only: each screen is built when it is first opened.
+        registerCard("dashboard", () -> new DashboardPanel(context.reportService, this::showCard));
+        registerCard("calendar", () -> new EventCalendarPanel(context, this::showCard));
+        registerCard("events", () -> new EventPanel(context.eventService,
+                context.registrationService));
+        registerCard("register", () -> new RegistrationPanel(context.registrationService,
+                context.eventService, context.participantService));
+        registerCard("participants", () -> new ParticipantPanel(context.participantService,
+                context.eventService, context.registrationService, context.studentService));
+        registerCard("attendance", () -> new AttendancePanel(context.attendanceService,
+                context.eventService));
+        registerCard("reports", () -> new ReportPanel(context.reportService));
+        registerCard("settings", () -> new SettingsPanel(context, this::switchTheme));
 
         pageLayer = PageFade.wrap(cardPanel);
         main.add(pageLayer, BorderLayout.CENTER);
         return main;
     }
 
+    private void registerCard(String key, Supplier<JComponent> factory) {
+        cardFactories.put(key, factory);
+    }
+
+    /** Creates the screen on first use, then reuses it for every later visit. */
+    private JComponent ensureCard(String key) {
+        JComponent existing = cards.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        Supplier<JComponent> factory = cardFactories.get(key);
+        if (factory == null) {
+            return null;
+        }
+        JComponent created = factory.get();
+        cards.put(key, created);
+        cardPanel.add(created, key);
+        if (created instanceof Refreshable refreshable) {
+            refreshables.put(key, refreshable);
+        }
+        return created;
+    }
+
     public void showCard(String key) {
+        if (ensureCard(key) == null) {
+            return;
+        }
         boolean switching = !key.equals(currentCard);
         currentCard = key;
         cardLayout.show(cardPanel, key);
@@ -342,17 +372,26 @@ public class MainFrame extends JFrame {
     }
 
     private void openPalette() {
-        List<CommandPalette.Command> extras = List.of(
+        java.util.ArrayList<CommandPalette.Command> extras = new java.util.ArrayList<>(List.of(
                 new CommandPalette.Command("Appearance: Light", "Theme",
                         () -> switchTheme(Theme.Mode.LIGHT)),
                 new CommandPalette.Command("Appearance: Dark", "Theme",
                         () -> switchTheme(Theme.Mode.DARK)),
                 new CommandPalette.Command("Appearance: Follow system", "Theme",
                         () -> switchTheme(Theme.Mode.SYSTEM)),
-                new CommandPalette.Command("Cycle appearance", "Theme",
-                        () -> switchTheme(Theme.nextMode())),
-                new CommandPalette.Command("Log out", "Account", this::logout));
+                new CommandPalette.Command("Cycle accent color", "Color",
+                        () -> switchAccent(Theme.nextAccent())),
+                new CommandPalette.Command("Log out", "Account", this::logout)));
+        for (Theme.Accent accent : Theme.Accent.values()) {
+            extras.add(new CommandPalette.Command("Color: " + accent.label(), "Color",
+                    () -> switchAccent(accent)));
+        }
         CommandPalette.show(this, CommandPalette.navigationCommands(PAGES, this::showCard, extras));
+    }
+
+    private void switchAccent(Theme.Accent accent) {
+        Theme.setAccent(accent);
+        switchTheme(Theme.mode());
     }
 
     /** Rebuilds once if the desktop flips light/dark while System mode is active. */

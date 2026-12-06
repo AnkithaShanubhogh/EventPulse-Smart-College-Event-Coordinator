@@ -12,13 +12,19 @@ import com.eventpulse.ui.Ui;
 import com.eventpulse.ui.component.CardPanel;
 import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.Confetti;
+import com.eventpulse.ui.component.EventCard;
+import com.eventpulse.ui.component.EventDetailsDialog;
 import com.eventpulse.ui.component.FormGrid;
+import com.eventpulse.ui.component.GlowButton;
 import com.eventpulse.ui.component.MessageLabel;
 import com.eventpulse.ui.component.SimpleTableModel;
 import com.eventpulse.ui.component.StatusRenderer;
 import com.eventpulse.ui.component.ToastHost;
+import com.eventpulse.ui.component.WrapLayout;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
@@ -30,14 +36,18 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -83,6 +93,12 @@ public class EventPanel extends JPanel implements Refreshable {
     private final Chip cancelledChip = new Chip("Cancelled 0", Theme.DANGER, Theme.DANGER_BG);
     private final Chip seatsChip = new Chip("Seats left 0", Theme.WARNING, Theme.WARNING_BG);
 
+    private final CardLayout viewLayout = new CardLayout();
+    private final JPanel viewStack = new JPanel(viewLayout);
+    private final JPanel cardGrid = new JPanel(new WrapLayout(FlowLayout.LEFT, 14, 14));
+    private final JButton viewToggle = Ui.secondary("Cards view");
+    private final List<EventCard> eventCards = new ArrayList<>();
+    private boolean cardsMode;
     private String selectedId;
 
     public EventPanel(EventService events, RegistrationService registrations) {
@@ -110,7 +126,16 @@ public class EventPanel extends JPanel implements Refreshable {
         FormGrid grid = new FormGrid();
         grid.addRow("Event name", nameField);
         grid.addRow("Category", categoryBox);
-        grid.addRow("Date", dateSpinner);
+        JPanel dateRow = new JPanel(new BorderLayout(0, 6));
+        dateRow.setOpaque(false);
+        dateRow.add(dateSpinner, BorderLayout.NORTH);
+        JPanel datePresets = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        datePresets.setOpaque(false);
+        datePresets.add(datePreset("Tomorrow", 1));
+        datePresets.add(datePreset("+1 wk", 7));
+        datePresets.add(datePreset("+1 mo", 30));
+        dateRow.add(datePresets, BorderLayout.SOUTH);
+        grid.addRow("Date", dateRow);
         grid.addRow("Venue", venueField);
         grid.addRow("Capacity", capacitySpinner);
         grid.addRow("Status", statusBox);
@@ -162,6 +187,8 @@ public class EventPanel extends JPanel implements Refreshable {
         JPanel filters = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         filters.setOpaque(false);
         filters.add(filterBox);
+        viewToggle.addActionListener(e -> toggleView());
+        filters.add(viewToggle);
         JButton refreshButton = Ui.secondary("Refresh");
         refreshButton.addActionListener(e -> loadTable());
         filters.add(refreshButton);
@@ -182,7 +209,18 @@ public class EventPanel extends JPanel implements Refreshable {
         table.getColumnModel().getColumn(5).setCellRenderer(Ui.rightRenderer());
         table.getColumnModel().getColumn(6).setCellRenderer(Ui.rightRenderer());
         table.getColumnModel().getColumn(7).setCellRenderer(new StatusRenderer());
-        content.add(Ui.scroll(table), BorderLayout.CENTER);
+
+        cardGrid.setOpaque(false);
+        cardGrid.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                cardGrid.revalidate();
+            }
+        });
+        viewStack.setOpaque(false);
+        viewStack.add(Ui.scroll(table), "table");
+        viewStack.add(Ui.transparentScroll(cardGrid), "cards");
+        content.add(viewStack, BorderLayout.CENTER);
 
         card.add(content, BorderLayout.CENTER);
 
@@ -202,7 +240,16 @@ public class EventPanel extends JPanel implements Refreshable {
                 loadTable();
             }
         });
-        filterBox.addActionListener(e -> loadTable());
+        filterBox.addActionListener(e -> {
+            syncFilterChips();
+            loadTable();
+        });
+        allChip.setOnClick(() -> filterBox.setSelectedItem("All statuses"));
+        upcomingChip.setOnClick(() -> filterBox.setSelectedItem("Upcoming"));
+        completedChip.setOnClick(() -> filterBox.setSelectedItem("Completed"));
+        cancelledChip.setOnClick(() -> filterBox.setSelectedItem("Cancelled"));
+        syncFilterChips();
+
         table.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) {
                 return;
@@ -216,6 +263,14 @@ public class EventPanel extends JPanel implements Refreshable {
             Event event = findEvent(id);
             if (event != null) {
                 fillForm(event);
+            }
+        });
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && selectedEvent() != null) {
+                    openEventDetails(selectedEvent());
+                }
             }
         });
 
@@ -269,10 +324,13 @@ public class EventPanel extends JPanel implements Refreshable {
             seatsChip.setText("Seats left " + seatsLeft);
 
             List<Object[]> rows = new ArrayList<>();
+            cardGrid.removeAll();
+            eventCards.clear();
             for (Event event : matches) {
                 if (wanted != null && event.getStatus() != wanted) {
                     continue;
                 }
+                int count = registrations.confirmedCount(event.getEventId());
                 rows.add(new Object[]{
                         event.getEventId(),
                         event.getEventName(),
@@ -280,14 +338,58 @@ public class EventPanel extends JPanel implements Refreshable {
                         event.getEventDate(),
                         event.getVenue(),
                         event.getCapacity(),
-                        registrations.confirmedCount(event.getEventId()),
+                        count,
                         event.getStatus().label()
                 });
+
+                EventCard card = new EventCard(event, count);
+                card.setSelected(event.getEventId().equals(selectedId));
+                card.setOnSelect(this::fillForm);
+                card.setAction("Inspect", GlowButton.Style.SECONDARY, () -> {
+                    fillForm(event);
+                    openEventDetails(event);
+                });
+                eventCards.add(card);
+                cardGrid.add(card);
             }
             model.setRows(rows);
+            cardGrid.revalidate();
+            cardGrid.repaint();
+            SwingUtilities.invokeLater(cardGrid::revalidate);
         } catch (Exception ex) {
             message.error(ex.getMessage());
         }
+    }
+
+    private void toggleView() {
+        cardsMode = !cardsMode;
+        viewLayout.show(viewStack, cardsMode ? "cards" : "table");
+        viewToggle.setText(cardsMode ? "Table view" : "Cards view");
+        if (cardsMode) {
+            SwingUtilities.invokeLater(cardGrid::revalidate);
+        }
+    }
+
+    private void syncFilterChips() {
+        String filter = String.valueOf(filterBox.getSelectedItem());
+        allChip.setSelected("All statuses".equals(filter));
+        upcomingChip.setSelected("Upcoming".equals(filter));
+        completedChip.setSelected("Completed".equals(filter));
+        cancelledChip.setSelected("Cancelled".equals(filter));
+    }
+
+    private void openEventDetails(Event event) {
+        int count = registrations.confirmedCount(event.getEventId());
+        EventDetailsDialog.show(this, event, count, false, List.of(
+                new EventDetailsDialog.Action("Load in editor", GlowButton.Style.PRIMARY,
+                        () -> fillForm(event))));
+    }
+
+    private Chip datePreset(String label, int daysAhead) {
+        Chip pill = new Chip(label, Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
+        pill.setBorder(BorderFactory.createEmptyBorder(3, 9, 3, 9));
+        pill.setOnClick(() -> dateSpinner.setValue(toDate(LocalDate.now().plusDays(daysAhead))));
+        return pill;
     }
 
     private void addEvent() {
@@ -393,6 +495,7 @@ public class EventPanel extends JPanel implements Refreshable {
         statusBox.setSelectedItem(event.getStatus());
         descriptionArea.setText(event.getDescription());
         setEditing(true);
+        syncCardSelection();
         message.info("Editing " + event.getEventId() + ". Update or clear the form when done.");
     }
 
@@ -406,8 +509,15 @@ public class EventPanel extends JPanel implements Refreshable {
         statusBox.setSelectedItem(EventStatus.UPCOMING);
         descriptionArea.setText("");
         table.clearSelection();
+        syncCardSelection();
         setEditing(false);
         message.clear();
+    }
+
+    private void syncCardSelection() {
+        for (EventCard card : eventCards) {
+            card.setSelected(card.event().getEventId().equals(selectedId));
+        }
     }
 
     private void setEditing(boolean editing) {

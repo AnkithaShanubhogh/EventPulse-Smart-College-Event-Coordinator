@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: eventpulse
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin-allow-popups
+      - path: /play/app/*
+        name: Cache-Control
+        value: public, max-age=300

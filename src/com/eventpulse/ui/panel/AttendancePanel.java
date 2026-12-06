@@ -23,14 +23,20 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -44,6 +50,7 @@ public class AttendancePanel extends JPanel implements Refreshable {
     private final EventService events;
 
     private final JComboBox<EventOption> eventBox = new JComboBox<>();
+    private final JTextField searchField = Ui.field(15, "Filter by student, USN or dept...");
     private final JButton presentButton = Ui.primary("Mark present");
     private final JButton absentButton = Ui.danger("Mark absent");
     private final JButton allPresentButton = Ui.secondary("Stage all present");
@@ -67,6 +74,7 @@ public class AttendancePanel extends JPanel implements Refreshable {
 
     private List<ParticipantRow> current = new ArrayList<>();
     private final Map<String, AttendanceStatus> draft = new LinkedHashMap<>();
+    private AttendanceStatus statusFilter;
     private boolean suppressEventEvents;
 
     public AttendancePanel(AttendanceService attendance, EventService events) {
@@ -102,6 +110,33 @@ public class AttendancePanel extends JPanel implements Refreshable {
             loadEvents();
             loadRoster();
         });
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                rebuildRows();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                rebuildRows();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                rebuildRows();
+            }
+        });
+        presentChip.setOnClick(() -> toggleStatusFilter(AttendanceStatus.PRESENT));
+        absentChip.setOnClick(() -> toggleStatusFilter(AttendanceStatus.ABSENT));
+        unmarkedChip.setOnClick(() -> toggleStatusFilter(AttendanceStatus.UNMARKED));
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && table.getSelectedRow() >= 0) {
+                    toggleDoubleClickedRow();
+                }
+            }
+        });
 
         applyTableRenderers();
         updateActionState();
@@ -127,8 +162,10 @@ public class AttendancePanel extends JPanel implements Refreshable {
         JPanel selector = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         selector.setOpaque(false);
         selector.add(Ui.label("Event", 13, Font.BOLD, Theme.TEXT));
-        eventBox.setPreferredSize(new Dimension(340, 30));
+        eventBox.setPreferredSize(new Dimension(300, 30));
         selector.add(eventBox);
+        searchField.setPreferredSize(new Dimension(210, 30));
+        selector.add(searchField);
 
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         chips.setOpaque(false);
@@ -143,12 +180,14 @@ public class AttendancePanel extends JPanel implements Refreshable {
     }
 
     private JPanel buildFooter() {
-        JPanel footer = new JPanel(new BorderLayout(8, 6));
+        JPanel footer = new JPanel(new BorderLayout(8, 8));
         footer.setOpaque(false);
 
         JPanel status = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         status.setOpaque(false);
         status.add(dirtyChip);
+        status.add(Ui.label("Double-click a row to toggle Present/Absent. Save to apply.",
+                12, Font.PLAIN, Theme.MUTED));
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
@@ -160,8 +199,6 @@ public class AttendancePanel extends JPanel implements Refreshable {
         actions.add(refreshButton);
 
         footer.add(status, BorderLayout.NORTH);
-        footer.add(Ui.label("Selections are staged until you press Save attendance.",
-                12, Font.PLAIN, Theme.MUTED), BorderLayout.WEST);
         footer.add(actions, BorderLayout.EAST);
         footer.add(message, BorderLayout.SOUTH);
         return footer;
@@ -227,8 +264,19 @@ public class AttendancePanel extends JPanel implements Refreshable {
     }
 
     private void rebuildRows() {
+        String query = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
         List<Object[]> rows = new ArrayList<>();
         for (ParticipantRow row : current) {
+            if (!query.isEmpty()) {
+                String hay = (row.studentName() + " " + row.usn() + " " + row.department()
+                        + " " + row.registrationId()).toLowerCase(Locale.ROOT);
+                if (!hay.contains(query)) {
+                    continue;
+                }
+            }
+            if (statusFilter != null && effectiveStatus(row) != statusFilter) {
+                continue;
+            }
             AttendanceStatus pending = draft.get(row.registrationId());
             rows.add(new Object[]{
                     row.registrationId(),
@@ -244,6 +292,38 @@ public class AttendancePanel extends JPanel implements Refreshable {
         }
         model.setRows(rows);
         updateChips(current);
+    }
+
+    private void toggleStatusFilter(AttendanceStatus target) {
+        statusFilter = statusFilter == target ? null : target;
+        presentChip.setSelected(statusFilter == AttendanceStatus.PRESENT);
+        absentChip.setSelected(statusFilter == AttendanceStatus.ABSENT);
+        unmarkedChip.setSelected(statusFilter == AttendanceStatus.UNMARKED);
+        rebuildRows();
+    }
+
+    private void toggleDoubleClickedRow() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            return;
+        }
+        int rowIndex = table.convertRowIndexToModel(viewRow);
+        String registrationId = String.valueOf(model.getValueAt(rowIndex, 0));
+        ParticipantRow row = findRow(registrationId);
+        if (row == null) {
+            return;
+        }
+        AttendanceStatus next = effectiveStatus(row) == AttendanceStatus.PRESENT
+                ? AttendanceStatus.ABSENT
+                : AttendanceStatus.PRESENT;
+        if (row.attendanceStatus() == next) {
+            draft.remove(registrationId);
+        } else {
+            draft.put(registrationId, next);
+        }
+        rebuildRows();
+        updateActionState();
+        message.info(row.studentName() + " staged as " + next.label().toLowerCase(Locale.ROOT) + ".");
     }
 
     private void updateChips(List<ParticipantRow> rows) {

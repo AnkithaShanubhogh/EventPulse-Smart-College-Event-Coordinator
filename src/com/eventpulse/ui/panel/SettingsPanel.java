@@ -15,6 +15,7 @@ import com.eventpulse.ui.component.Motion;
 import com.eventpulse.ui.component.RoundedPanel;
 import com.eventpulse.ui.component.ThemeSwitcher;
 import com.eventpulse.ui.component.ToastHost;
+import com.eventpulse.ui.component.WrapLayout;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -25,11 +26,15 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
 
 /** Administrator account security, storage backend and workspace information. */
@@ -189,8 +194,8 @@ public class SettingsPanel extends JPanel implements Refreshable {
     }
 
     private CardPanel buildPaletteCard() {
-        CardPanel card = new CardPanel("Appearance & design tokens");
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 310));
+        CardPanel card = new CardPanel("Appearance & accent palette");
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 355));
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel appearance = Ui.label("THEME", 10, Font.BOLD, Theme.MUTED);
@@ -206,8 +211,17 @@ public class SettingsPanel extends JPanel implements Refreshable {
         switcherRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         switcherRow.add(switcher);
 
-        JLabel appearanceNote = Ui.label("System follows the desktop light or dark preference. "
-                + "The choice is remembered on this computer.", 11, Font.PLAIN, Theme.MUTED);
+        JLabel accentTitle = Ui.label("ACCENT PALETTE", 10, Font.BOLD, Theme.MUTED);
+        accentTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel accentRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 8, 6));
+        accentRow.setOpaque(false);
+        accentRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        for (Theme.Accent accent : Theme.Accent.values()) {
+            accentRow.add(accentPill(accent));
+        }
+
+        JLabel appearanceNote = Ui.label("Theme and accent palette are remembered on this computer.",
+                11, Font.PLAIN, Theme.MUTED);
         appearanceNote.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JCheckBox reduceMotion = new JCheckBox("Reduce motion", Motion.isReduced());
@@ -218,7 +232,7 @@ public class SettingsPanel extends JPanel implements Refreshable {
         reduceMotion.setAlignmentX(Component.LEFT_ALIGNMENT);
         reduceMotion.addActionListener(e -> Motion.setReduced(reduceMotion.isSelected()));
 
-        JLabel motionNote = Ui.label("Calms confetti, page fades and the ambient login animation.",
+        JLabel motionNote = Ui.label("Calms confetti, page fades, 3D animations and the login hero.",
                 11, Font.PLAIN, Theme.MUTED);
         motionNote.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -226,14 +240,10 @@ public class SettingsPanel extends JPanel implements Refreshable {
         swatches.setOpaque(false);
         swatches.add(swatch("Midnight", Theme.NAVY));
         swatches.add(swatch("Indigo", Theme.INDIGO));
-        swatches.add(swatch("Violet", Theme.VIOLET));
-        swatches.add(swatch("Cyan", Theme.CYAN));
-        swatches.add(swatch("White", Theme.SOFT_WHITE));
+        swatches.add(swatch("Primary", Theme.VIOLET));
+        swatches.add(swatch("Secondary", Theme.CYAN));
+        swatches.add(swatch("Surface", Theme.SOFT_WHITE));
         swatches.add(swatch("Slate", Theme.SLATE));
-
-        JLabel note = Ui.label("A single palette and typography scale keeps every portal screen consistent.",
-                11, Font.PLAIN, Theme.MUTED);
-        note.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel content = new JPanel();
         content.setOpaque(false);
@@ -243,18 +253,65 @@ public class SettingsPanel extends JPanel implements Refreshable {
         content.add(appearance);
         content.add(Box.createVerticalStrut(6));
         content.add(switcherRow);
+        content.add(Box.createVerticalStrut(12));
+        content.add(accentTitle);
+        content.add(Box.createVerticalStrut(6));
+        content.add(accentRow);
         content.add(Box.createVerticalStrut(6));
         content.add(appearanceNote);
         content.add(Box.createVerticalStrut(8));
         content.add(reduceMotion);
         content.add(Box.createVerticalStrut(2));
         content.add(motionNote);
-        content.add(Box.createVerticalStrut(14));
+        content.add(Box.createVerticalStrut(12));
         content.add(swatches);
-        content.add(Box.createVerticalStrut(10));
-        content.add(note);
         card.add(content, BorderLayout.CENTER);
         return card;
+    }
+
+    private RoundedPanel accentPill(Theme.Accent accent) {
+        boolean active = Theme.accent() == accent;
+        RoundedPanel pill = new RoundedPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        pill.setArc(999);
+        pill.setFillColor(active ? Theme.ACCENT_LIGHT : Theme.CARD_ALT);
+        pill.setOutlineColor(active ? accent.primary() : Theme.BORDER);
+        pill.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 11));
+        pill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        RoundedPanel swatch = new RoundedPanel();
+        swatch.setGradient(accent.primary(), accent.secondary());
+        swatch.setOutlineColor(null);
+        swatch.setArc(999);
+        swatch.setPreferredSize(new Dimension(12, 12));
+
+        JLabel label = Ui.label(accent.label(), 11, active ? Font.BOLD : Font.PLAIN,
+                active ? Theme.ACCENT_DARK : Theme.TEXT);
+        pill.add(swatch);
+        pill.add(label);
+        pill.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (!active) {
+                    pill.setOutlineColor(accent.primary());
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (!active) {
+                    pill.setOutlineColor(Theme.BORDER);
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Theme.setAccent(accent);
+                if (onThemeChange != null) {
+                    onThemeChange.accept(Theme.mode());
+                }
+            }
+        });
+        return pill;
     }
 
     private JPanel swatch(String name, java.awt.Color color) {
@@ -305,6 +362,9 @@ public class SettingsPanel extends JPanel implements Refreshable {
         dot.setArc(999);
         dot.setPreferredSize(new Dimension(9, 9));
         dot.setMaximumSize(new Dimension(9, 9));
+        JPanel dotWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 5));
+        dotWrap.setOpaque(false);
+        dotWrap.add(dot);
 
         JPanel text = new JPanel();
         text.setOpaque(false);
@@ -312,7 +372,7 @@ public class SettingsPanel extends JPanel implements Refreshable {
         text.add(Ui.label(title, 12, Font.BOLD, Theme.TEXT));
         text.add(Ui.label(detail, 11, Font.PLAIN, Theme.MUTED));
 
-        row.add(dot, BorderLayout.WEST);
+        row.add(dotWrap, BorderLayout.WEST);
         row.add(text, BorderLayout.CENTER);
         return row;
     }

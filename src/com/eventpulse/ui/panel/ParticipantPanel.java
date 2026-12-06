@@ -14,29 +14,34 @@ import com.eventpulse.ui.component.CardPanel;
 import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.FormGrid;
 import com.eventpulse.ui.component.MessageLabel;
+import com.eventpulse.ui.component.RoundedPanel;
 import com.eventpulse.ui.component.SimpleTableModel;
 import com.eventpulse.ui.component.StatusRenderer;
 import com.eventpulse.ui.component.ToastHost;
 import com.eventpulse.util.DateUtil;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -113,13 +118,52 @@ public class ParticipantPanel extends JPanel implements Refreshable {
             }
         });
         fieldBox.addActionListener(e -> loadTable());
-        statusFilter.addActionListener(e -> loadTable());
-        attendanceFilter.addActionListener(e -> loadTable());
+        statusFilter.addActionListener(e -> {
+            syncFilterChips();
+            loadTable();
+        });
+        attendanceFilter.addActionListener(e -> {
+            syncFilterChips();
+            loadTable();
+        });
         eventFilter.addActionListener(e -> {
             if (!suppressFilterEvents) {
                 loadTable();
             }
         });
+        confirmedChip.setOnClick(() -> toggleStatusFilter("Confirmed"));
+        cancelledChip.setOnClick(() -> toggleStatusFilter("Cancelled"));
+        presentChip.setOnClick(() -> toggleAttendanceFilter("Present"));
+        absentChip.setOnClick(() -> toggleAttendanceFilter("Absent"));
+        unmarkedChip.setOnClick(() -> toggleAttendanceFilter("Unmarked"));
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && selectedRow() != null) {
+                    showDetails();
+                }
+            }
+        });
+    }
+
+    private void toggleStatusFilter(String target) {
+        String currentScope = String.valueOf(statusFilter.getSelectedItem());
+        statusFilter.setSelectedItem(target.equals(currentScope) ? "All registrations" : target);
+    }
+
+    private void toggleAttendanceFilter(String target) {
+        String currentScope = String.valueOf(attendanceFilter.getSelectedItem());
+        attendanceFilter.setSelectedItem(target.equals(currentScope) ? "All attendance" : target);
+    }
+
+    private void syncFilterChips() {
+        String reg = String.valueOf(statusFilter.getSelectedItem());
+        confirmedChip.setSelected("Confirmed".equals(reg));
+        cancelledChip.setSelected("Cancelled".equals(reg));
+        String att = String.valueOf(attendanceFilter.getSelectedItem());
+        presentChip.setSelected("Present".equals(att));
+        absentChip.setSelected("Absent".equals(att));
+        unmarkedChip.setSelected("Unmarked".equals(att));
     }
 
     private JPanel buildToolbar() {
@@ -294,29 +338,70 @@ public class ParticipantPanel extends JPanel implements Refreshable {
             return;
         }
 
-        StringBuilder details = new StringBuilder();
-        details.append("Registration   : ").append(row.registrationId()).append('\n');
-        details.append("Student        : ").append(row.studentName()).append(" (").append(row.usn()).append(")\n");
-        details.append("Department     : ").append(row.department()).append(", Semester ").append(row.semester()).append('\n');
-        details.append("Email          : ").append(row.email().isBlank() ? "-" : row.email()).append('\n');
-        details.append('\n');
-        details.append("Event          : ").append(row.eventName()).append('\n');
-        details.append("Registered on  : ").append(DateUtil.display(row.registrationDate())).append('\n');
-        details.append("Status         : ").append(row.registrationStatus().label()).append('\n');
-        details.append("Attendance     : ").append(row.attendanceStatus().label());
-        if (row.markedDate() != null) {
-            details.append(" (marked ").append(DateUtil.display(row.markedDate())).append(')');
-        }
-        details.append('\n');
+        RoundedPanel card = new RoundedPanel(new BorderLayout(0, 14));
+        card.setFillColor(Theme.CARD);
+        card.setOutlineColor(Theme.BORDER);
+        card.setArc(16);
+        card.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        card.setPreferredSize(new Dimension(460, 290));
 
-        JTextArea area = new JTextArea(details.toString());
-        area.setEditable(false);
-        area.setFont(Theme.font(Font.PLAIN, 13));
-        area.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        JScrollPane pane = new JScrollPane(area);
-        pane.setPreferredSize(new Dimension(440, 290));
-        JOptionPane.showMessageDialog(this, pane, "Participant details",
-                JOptionPane.INFORMATION_MESSAGE);
+        RoundedPanel header = new RoundedPanel(new BorderLayout(0, 6));
+        header.setGradient(Theme.NAVY, Theme.INDIGO);
+        header.setOutlineColor(null);
+        header.setArc(12);
+        header.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        JLabel name = Ui.label(row.studentName(), 17, Font.BOLD, Color.WHITE);
+        JLabel sub = Ui.label(row.usn() + "  \u2022  " + row.department() + "  \u2022  Semester " + row.semester(),
+                11, Font.PLAIN, new Color(0xCBD5E1));
+        JPanel headerText = new JPanel();
+        headerText.setOpaque(false);
+        headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
+        name.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        headerText.add(name);
+        headerText.add(Box.createVerticalStrut(3));
+        headerText.add(sub);
+
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        statusRow.setOpaque(false);
+        statusRow.add(new Chip(row.registrationStatus().label(), Color.WHITE,
+                row.isConfirmed() ? Theme.alpha(Theme.SUCCESS, 185) : Theme.alpha(Theme.DANGER, 185)));
+        Color attBg = switch (row.attendanceStatus()) {
+            case PRESENT -> Theme.alpha(Theme.ACCENT, 185);
+            case ABSENT -> Theme.alpha(Theme.DANGER, 185);
+            default -> Theme.alpha(Theme.WARNING, 185);
+        };
+        statusRow.add(new Chip(row.attendanceStatus().label(), Color.WHITE, attBg));
+        header.add(headerText, BorderLayout.CENTER);
+        header.add(statusRow, BorderLayout.SOUTH);
+
+        JPanel details = new JPanel(new GridLayout(0, 2, 12, 10));
+        details.setOpaque(false);
+        details.add(detailCell("REGISTRATION ID", row.registrationId()));
+        details.add(detailCell("EVENT", row.eventName()));
+        details.add(detailCell("EMAIL", row.email().isBlank() ? "-" : row.email()));
+        details.add(detailCell("REGISTERED ON", DateUtil.display(row.registrationDate())));
+        details.add(detailCell("ATTENDANCE", row.attendanceStatus().label()));
+        details.add(detailCell("MARKED ON", row.markedDate() == null ? "-" : DateUtil.display(row.markedDate())));
+
+        card.add(header, BorderLayout.NORTH);
+        card.add(details, BorderLayout.CENTER);
+        JOptionPane.showMessageDialog(this, card, "Participant details",
+                JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private static JPanel detailCell(String label, String value) {
+        JPanel cell = new JPanel();
+        cell.setOpaque(false);
+        cell.setLayout(new BoxLayout(cell, BoxLayout.Y_AXIS));
+        JLabel k = Ui.label(label, 9, Font.BOLD, Theme.MUTED);
+        JLabel v = Ui.label(value == null || value.isBlank() ? "-" : value, 12, Font.BOLD, Theme.TEXT);
+        k.setAlignmentX(Component.LEFT_ALIGNMENT);
+        v.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cell.add(k);
+        cell.add(Box.createVerticalStrut(2));
+        cell.add(v);
+        return cell;
     }
 
     private void cancelRegistration() {
