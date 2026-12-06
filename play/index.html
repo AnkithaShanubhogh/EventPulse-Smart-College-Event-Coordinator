@@ -437,10 +437,13 @@
     fitStage();
     watchDisplay(display);
 
+    // CheerpJ maps "/app/" to the site origin, not to this page's folder.
+    // GitHub Pages hosts the project in a subfolder, so derive that prefix.
+    const sitePrefix = "/app" + new URL("../", location.href).pathname;
     const classPath = [
-      "/app/play/app/EventPulse.jar",
-      "/app/play/app/flatlaf-3.8.jar",
-      "/app/play/app/mysql-connector-j-8.4.0.jar"
+      sitePrefix + "play/app/EventPulse.jar",
+      sitePrefix + "play/app/flatlaf-3.8.jar",
+      sitePrefix + "play/app/mysql-connector-j-8.4.0.jar"
     ].join(":");
 
     // GUI apps keep running after main returns, so progress is tracked from the
