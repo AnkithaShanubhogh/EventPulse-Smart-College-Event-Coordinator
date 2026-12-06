@@ -373,7 +373,7 @@
 
     slowTimer = window.setTimeout(() => {
       if (!done) {
-        fail(new Error("EventPulse is taking longer than expected to start. Check your connection and try again."));
+        splashText.textContent = "Still starting… this can take a few minutes on a slow connection.";
       }
     }, 300000);
   }
@@ -409,6 +409,21 @@
     }
   });
 
+  // Byte ranges used at startup, recorded with cjGetRuntimeResources(). Preloading
+  // lets CheerpJ fetch the Java runtime in parallel instead of one piece at a
+  // time, which makes the first visit considerably faster.
+  const PRELOAD = {
+    "/lt/17/lib/modules": [0,131072,1572864,2490368,2621440,4194304,4325376,4980736,5242880,5898240,6029312,6291456,6422528,6684672,6946816,7471104,8257536,8388608,9961472,10223616,10354688,10485760,20316160,20447232,21495808,22544384,23068672,23199744,23330816,23986176,25165824,25296896,25559040,25952256,26607616,27131904,27262976,27394048,27525120,27918336,28049408,28311552,46792704,46923776,47316992,47448064],
+    "/lt/etc/users": [0,131072],
+    "/lt/etc/localtime": [],
+    "/lt/17/jre/lib/cheerpj-handlers.jar": [0,131072],
+    "/lt/17/jre/lib/cheerpj-awt.jar": [0,131072],
+    "/lt/17/jre/lib/cheerpj-jsobject.jar": [0,131072],
+    "/lt/17/conf/security/java.security": [0,131072],
+    "/lt/17/conf/accessibility.properties": [],
+    "/lt/17/conf/swing.properties": []
+  };
+
   async function boot() {
     if (typeof cheerpjInit !== "function") {
       throw new Error("The CheerpJ loader did not load. Check your internet connection or content blocker.");
@@ -428,7 +443,14 @@
 
     await cheerpjInit({
       version: 17,
-      javaProperties
+      status: "splash",
+      javaProperties,
+      preloadResources: PRELOAD,
+      preloadProgress: (done, total) => {
+        splashText.textContent = total
+          ? "Loading the Java 17 runtime… " + Math.round((done / total) * 100) + "%"
+          : "Loading the Java 17 runtime…";
+      }
     });
 
     splashText.textContent = "Starting the EventPulse window…";
