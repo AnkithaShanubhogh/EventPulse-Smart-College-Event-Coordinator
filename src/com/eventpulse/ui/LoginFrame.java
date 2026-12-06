@@ -439,10 +439,6 @@ public class LoginFrame extends JFrame {
                     return;
                 }
                 rememberUsername();
-                if (com.eventpulse.util.WebRuntime.isWeb()) {
-                    System.out.println("[web] login accepted for " + username + " (" + target + ")");
-                    System.out.flush();
-                }
                 openWorkspace(target);
             }
         }.execute();
@@ -479,10 +475,6 @@ public class LoginFrame extends JFrame {
                 ? new MainFrame(context)
                 : new StudentMainFrame(context);
         workspace.setVisible(true);
-        if (com.eventpulse.util.WebRuntime.isWeb()) {
-            System.out.println("[web] workspace opened for " + target);
-            System.out.flush();
-        }
         SwingUtilities.invokeLater(() -> {
             ToastHost.success(workspace.getContentPane(), target == Portal.ADMIN
                     ? "Signed in as administrator. Let us make today count."
