@@ -118,9 +118,9 @@ public class AuthService {
         }
 
         String salt = PasswordUtil.newSalt();
+        int iterations = PasswordUtil.defaultIterations();
         Admin updated = new Admin(admin.getId(), admin.getUsername(),
-                PasswordUtil.hash(next, salt, PasswordUtil.DEFAULT_ITERATIONS), salt,
-                PasswordUtil.DEFAULT_ITERATIONS);
+                PasswordUtil.hash(next, salt, iterations), salt, iterations);
         admins.save(updated);
         currentAdmin = updated;
     }

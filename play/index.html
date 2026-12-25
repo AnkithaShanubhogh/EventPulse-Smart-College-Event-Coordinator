@@ -336,6 +336,7 @@
   function watchDisplay(display) {
     let done = false;
     let slowTimer = 0;
+    let pollTimer = 0;
 
     const finish = () => {
       if (done) {
@@ -344,10 +345,11 @@
       done = true;
       observer.disconnect();
       window.clearTimeout(slowTimer);
+      window.clearInterval(pollTimer);
       ready();
     };
 
-    const observer = new MutationObserver(() => {
+    const inspect = () => {
       const status = display.getAttribute("data-status") || "";
       if (status) {
         splashText.textContent = friendlyStatus(status);
@@ -356,13 +358,17 @@
         done = true;
         observer.disconnect();
         window.clearTimeout(slowTimer);
+        window.clearInterval(pollTimer);
         fail(new Error(status));
         return;
       }
-      if (display.querySelector("canvas, iframe, .cjWindow, [class*='cjWindow']")) {
+      if (stage.querySelector("canvas, iframe, .cjWindow, [class*='cjWindow']")
+          || document.querySelector(".cjWindow, [class*='cjWindow']")) {
         finish();
       }
-    });
+    };
+
+    const observer = new MutationObserver(inspect);
 
     observer.observe(display, {
       attributes: true,
@@ -370,6 +376,8 @@
       childList: true,
       subtree: true
     });
+    pollTimer = window.setInterval(inspect, 350);
+    inspect();
 
     slowTimer = window.setTimeout(() => {
       if (!done) {
@@ -460,17 +468,26 @@
     watchDisplay(display);
 
     // CheerpJ maps "/app/" to the site origin, not to this page's folder.
-    // GitHub Pages hosts the project in a subfolder, so derive that prefix.
-    const sitePrefix = "/app" + new URL("../", location.href).pathname;
+    // Normalize double slashes (e.g. "//play/") and support subfolder hosts.
+    if (location.pathname.includes("//")) {
+      history.replaceState(null, "", location.pathname.replace(/\/+/g, "/") + location.search + location.hash);
+    }
+    const basePath = new URL("../", location.href).pathname.replace(/\/+/g, "/");
+    const sitePrefix = ("/app" + basePath).replace(/\/+/g, "/");
     const classPath = [
-      sitePrefix + "play/app/EventPulse.jar?v=2",
-      sitePrefix + "play/app/flatlaf-3.8.jar?v=2",
-      sitePrefix + "play/app/mysql-connector-j-8.4.0.jar?v=2"
+      sitePrefix + "play/app/EventPulse.jar?v=3",
+      sitePrefix + "play/app/flatlaf-3.8.jar?v=3"
     ].join(":");
 
     // GUI apps keep running after main returns, so progress is tracked from the
     // display itself rather than by awaiting this promise.
-    cheerpjRunMain("com.eventpulse.Main", classPath).catch(fail);
+    cheerpjRunMain("com.eventpulse.Main", classPath)
+      .then((code) => {
+        if (typeof code === "number" && code !== 0) {
+          fail(new Error("EventPulse exited with code " + code + "."));
+        }
+      })
+      .catch(fail);
   }
 
   boot().catch(fail);

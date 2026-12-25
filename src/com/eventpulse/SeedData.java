@@ -66,10 +66,10 @@ public final class SeedData {
                 return;
             }
             String salt = PasswordUtil.newSalt();
+            int iterations = PasswordUtil.defaultIterations();
             student.setSalt(salt);
-            student.setIterations(PasswordUtil.DEFAULT_ITERATIONS);
-            student.setPasswordHash(PasswordUtil.hash(DEFAULT_STUDENT_PASSWORD, salt,
-                    PasswordUtil.DEFAULT_ITERATIONS));
+            student.setIterations(iterations);
+            student.setPasswordHash(PasswordUtil.hash(DEFAULT_STUDENT_PASSWORD, salt, iterations));
             context.studentRepository.save(student);
         });
     }
@@ -79,8 +79,9 @@ public final class SeedData {
             return;
         }
         String salt = PasswordUtil.newSalt();
-        String hash = PasswordUtil.hash(DEFAULT_PASSWORD, salt, PasswordUtil.DEFAULT_ITERATIONS);
-        admins.save(new Admin(admins.nextId(), DEFAULT_USERNAME, hash, salt, PasswordUtil.DEFAULT_ITERATIONS));
+        int iterations = PasswordUtil.defaultIterations();
+        String hash = PasswordUtil.hash(DEFAULT_PASSWORD, salt, iterations);
+        admins.save(new Admin(admins.nextId(), DEFAULT_USERNAME, hash, salt, iterations));
     }
 
     private static void seedDemo(AppContext ctx) {

@@ -57,9 +57,10 @@ public class StudentService {
         student.setEmail(email);
 
         String salt = PasswordUtil.newSalt();
+        int iterations = PasswordUtil.defaultIterations();
         student.setSalt(salt);
-        student.setIterations(PasswordUtil.DEFAULT_ITERATIONS);
-        student.setPasswordHash(PasswordUtil.hash(password, salt, PasswordUtil.DEFAULT_ITERATIONS));
+        student.setIterations(iterations);
+        student.setPasswordHash(PasswordUtil.hash(password, salt, iterations));
         students.save(student);
         return student;
     }
@@ -93,9 +94,10 @@ public class StudentService {
         validateNewPassword(next, confirm);
 
         String salt = PasswordUtil.newSalt();
+        int iterations = PasswordUtil.defaultIterations();
         student.setSalt(salt);
-        student.setIterations(PasswordUtil.DEFAULT_ITERATIONS);
-        student.setPasswordHash(PasswordUtil.hash(next, salt, PasswordUtil.DEFAULT_ITERATIONS));
+        student.setIterations(iterations);
+        student.setPasswordHash(PasswordUtil.hash(next, salt, iterations));
         students.save(student);
     }
 
@@ -107,9 +109,10 @@ public class StudentService {
         validateNewPassword(next, next);
         Student student = requireById(studentId);
         String salt = PasswordUtil.newSalt();
+        int iterations = PasswordUtil.defaultIterations();
         student.setSalt(salt);
-        student.setIterations(PasswordUtil.DEFAULT_ITERATIONS);
-        student.setPasswordHash(PasswordUtil.hash(next, salt, PasswordUtil.DEFAULT_ITERATIONS));
+        student.setIterations(iterations);
+        student.setPasswordHash(PasswordUtil.hash(next, salt, iterations));
         students.save(student);
         return student;
     }
@@ -160,9 +163,10 @@ public class StudentService {
         validateNewPassword(next, confirm);
 
         String salt = PasswordUtil.newSalt();
+        int iterations = PasswordUtil.defaultIterations();
         student.setSalt(salt);
-        student.setIterations(PasswordUtil.DEFAULT_ITERATIONS);
-        student.setPasswordHash(PasswordUtil.hash(next, salt, PasswordUtil.DEFAULT_ITERATIONS));
+        student.setIterations(iterations);
+        student.setPasswordHash(PasswordUtil.hash(next, salt, iterations));
         students.save(student);
         return student;
     }
