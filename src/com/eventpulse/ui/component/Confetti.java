@@ -41,6 +41,10 @@ public final class Confetti {
         Component glass = container.getGlassPane();
         if (glass instanceof ConfettiLayer existing) {
             layer = existing;
+        } else if (glass != null && glass.isVisible()) {
+            // Another overlay (such as the festival intro) owns the glass pane
+            // right now; never replace it or the intro would disappear.
+            return;
         } else {
             layer = new ConfettiLayer();
             container.setGlassPane(layer);

@@ -2,6 +2,9 @@ package com.eventpulse.ui.component;
 
 import com.eventpulse.util.PreferenceSupport;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.prefs.Preferences;
 
 /**
@@ -18,8 +21,22 @@ public final class Motion {
     private static final String KEY = "reduceMotion";
 
     private static volatile boolean reduced = load();
+    private static final List<Consumer<Boolean>> LISTENERS = new CopyOnWriteArrayList<>();
 
     private Motion() {
+    }
+
+    /** Registers a callback fired whenever the Reduce motion switch changes. */
+    public static void addListener(Consumer<Boolean> listener) {
+        if (listener != null) {
+            LISTENERS.add(listener);
+        }
+    }
+
+    public static void removeListener(Consumer<Boolean> listener) {
+        if (listener != null) {
+            LISTENERS.remove(listener);
+        }
     }
 
     /** True when the user asked for calmer screens. */
@@ -36,6 +53,9 @@ public final class Motion {
             } catch (RuntimeException ignored) {
                 // Preferences are best-effort; the in-memory flag still works.
             }
+        }
+        for (Consumer<Boolean> listener : LISTENERS) {
+            listener.accept(value);
         }
     }
 

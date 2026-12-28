@@ -31,9 +31,35 @@ import com.eventpulse.service.dto.EventSummary;
 import com.eventpulse.service.dto.ParticipantRow;
 import com.eventpulse.service.dto.StudentInput;
 import com.eventpulse.service.dto.StudentSignup;
+import com.eventpulse.ui.component.BackgroundChoice;
+import com.eventpulse.ui.component.BackgroundPreset;
+import com.eventpulse.ui.component.BackgroundSettings;
+import com.eventpulse.ui.component.FestivalIntro;
+import com.eventpulse.ui.component.FestivalMusic;
+import com.eventpulse.ui.component.GifAnimation;
+import com.eventpulse.ui.component.IntroPreferences;
+import com.eventpulse.ui.component.Motion;
 import com.eventpulse.util.CsvUtil;
+import com.eventpulse.util.PreferenceSupport;
 import com.eventpulse.util.Validation;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.stream.ImageOutputStream;
+import javax.sound.midi.MetaMessage;
+import javax.sound.midi.MidiEvent;
+import javax.sound.midi.MidiMessage;
+import javax.sound.midi.Sequence;
+import javax.sound.midi.ShortMessage;
+import javax.sound.midi.Track;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
@@ -41,8 +67,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.prefs.Preferences;
 
 /**
  * Console regression suite. Runs every test case from docs/TEST_CASES.md
@@ -93,6 +124,12 @@ public final class TestRunner {
         run("TC28", "Students are denied every administrator operation and foreign lookups", TestRunner::tc28AuthorizationMatrix);
         run("TC29", "Student profile and password edits enforce boundaries and persistence", TestRunner::tc29ProfileBoundaries);
         run("TC30", "Mixed operations persist across reload and leave no temporary files", TestRunner::tc30PersistenceAndCleanup);
+        run("TC31", "Bundled backgrounds, presets and value objects decode and compare correctly", TestRunner::tc31BackgroundPresetsAndAssets);
+        run("TC32", "Background preferences round-trip and custom paths are guarded", TestRunner::tc32BackgroundPersistenceAndGuards);
+        run("TC33", "Custom artwork import validates, copies, deduplicates and rejects bad files", TestRunner::tc33CustomArtworkImport);
+        run("TC34", "Animated GIF decoder reads delays, loops, clamps and caps frames", TestRunner::tc34GifDecoderTimingAndCaps);
+        run("TC35", "Festival soundtrack composes a valid 8-bar MIDI score in pure data", TestRunner::tc35FestivalMusicComposition);
+        run("TC36", "Motion, intro switches, listeners and session override stay safe", TestRunner::tc36MotionAndIntroPreferences);
 
         System.out.println();
         System.out.println("-----------------------------------------------");
@@ -1585,6 +1622,674 @@ public final class TestRunner {
                             && names.contains("registrations.csv") && names.contains("attendance.csv")
                             && names.contains("admin.properties"),
                     "all five data files should exist: " + names);
+        }
+    }
+
+    // --------------------------------------------------------------- TC31
+
+    private static void tc31BackgroundPresetsAndAssets(Path dir) throws Exception {
+        BackgroundPreset[] presets = BackgroundPreset.values();
+        check(presets.length == 4, "four presets should exist: none plus three animated scenes");
+        check(BackgroundPreset.NONE.isNone() && BackgroundPreset.NONE.assetPath() == null,
+                "the none preset should not point at an asset");
+        check(BackgroundPreset.fromId("festival-stage") == BackgroundPreset.FESTIVAL_STAGE,
+                "preset ids should resolve from their stored value");
+        check(BackgroundPreset.fromId("CAMPUS_LIGHTS") == BackgroundPreset.CAMPUS_LIGHTS,
+                "enum names with underscores should resolve too");
+        check(BackgroundPreset.fromId("  campus-lights ") == BackgroundPreset.CAMPUS_LIGHTS,
+                "preset lookup should trim whitespace");
+        check(BackgroundPreset.fromId(null) == BackgroundPreset.NONE
+                        && BackgroundPreset.fromId("") == BackgroundPreset.NONE
+                        && BackgroundPreset.fromId("does-not-exist") == BackgroundPreset.NONE,
+                "blank or unknown preset ids should fall back to none");
+
+        Set<String> ids = new HashSet<>();
+        for (BackgroundPreset preset : presets) {
+            check(ids.add(preset.id()), "preset ids must be unique: " + preset.id());
+            check(BackgroundPreset.fromId(preset.id()) == preset, "every preset id should round-trip");
+            check(!preset.label().isBlank() && !preset.description().isBlank(),
+                    "presets need a label and description");
+        }
+
+        check(BackgroundChoice.preset(null) == BackgroundChoice.none()
+                        && BackgroundChoice.preset(BackgroundPreset.NONE) == BackgroundChoice.none(),
+                "preset(none) should collapse to the none choice");
+        check(BackgroundChoice.none().isNone() && !BackgroundChoice.none().isGif(),
+                "none should not be treated as artwork");
+        check(BackgroundChoice.none().displayName().contains("Aurora"),
+                "none should be labelled as the aurora backdrop");
+
+        BackgroundChoice festival = BackgroundChoice.preset(BackgroundPreset.FESTIVAL_STAGE);
+        check(festival.isPreset() && festival.isGif()
+                        && festival.preset() == BackgroundPreset.FESTIVAL_STAGE,
+                "the festival preset should report itself as a GIF preset");
+        BackgroundChoice festivalAgain = BackgroundChoice.preset(BackgroundPreset.FESTIVAL_STAGE);
+        check(festival.equals(festivalAgain) && festival.hashCode() == festivalAgain.hashCode(),
+                "value-equal preset choices should share equals and hashCode");
+        check(!festival.equals(BackgroundChoice.preset(BackgroundPreset.CULTURAL_NIGHT)),
+                "different presets must not be equal");
+
+        Path customPath = dir.resolve("art").resolve("poster.gif");
+        BackgroundChoice custom = BackgroundChoice.custom(customPath, "  poster.gif  ");
+        check(custom.isCustom() && custom.isGif() && custom.customName().equals("poster.gif"),
+                "custom choices should trim the original display name");
+        check(custom.customFile().equals(customPath.toAbsolutePath().normalize()),
+                "custom paths should be stored absolute and normalised");
+        check(custom.equals(BackgroundChoice.custom(customPath.toAbsolutePath(), "poster.gif")),
+                "custom equality should compare normalised paths and names");
+        check(!custom.equals(BackgroundChoice.custom(customPath, "other.gif")),
+                "renaming a custom choice should change equality");
+        BackgroundChoice anonymous = BackgroundChoice.custom(dir.resolve("photo.png"), "   ");
+        check(anonymous.customName().equals("photo.png") && !anonymous.isGif(),
+                "blank custom names should default to the file name and PNG is not a GIF");
+
+        // Every bundled preset asset must decode as a seamless animated GIF.
+        for (BackgroundPreset preset : presets) {
+            if (preset.isNone()) {
+                continue;
+            }
+            BackgroundChoice choice = BackgroundChoice.preset(preset);
+            GifAnimation animation = GifAnimation.load(choice);
+            check(animation.isAnimated(), preset.id() + " should be animated");
+            check(animation.frameCount() == 20, preset.id() + " should bundle 20 frames");
+            check(animation.width() == 800 && animation.height() == 450,
+                    preset.id() + " should be 800x450");
+            check(animation.durationMs() == 20 * 120,
+                    preset.id() + " should loop every 2.4 seconds");
+            int[] delays = animation.delaysMs();
+            check(delays.length == 20 && delays[0] == 120 && delays[19] == 120,
+                    preset.id() + " should store 120 ms frame delays");
+            check(animation.frameIndexAt(0) == 0 && animation.frameIndexAt(119) == 0,
+                    "the first frame should hold for its full delay");
+            check(animation.frameIndexAt(120) == 1, "the second frame should start at 120 ms");
+            check(animation.frameIndexAt(2399) == 19, "the last frame should end the loop");
+            check(animation.frameIndexAt(2400) == 0 && animation.frameIndexAt(2519) == 0,
+                    "frame timing should wrap seamlessly at the loop boundary");
+            check(animation.frameAt(120) == animation.frames().get(1)
+                            && animation.firstFrame() == animation.frames().get(0),
+                    "frameAt and firstFrame should return the decoded frames");
+
+            Path preview = dir.resolve(preset.id() + ".png");
+            check(ImageIO.write(animation.frameAt(0), "png", preview.toFile()),
+                    "frames should be writable for inspection");
+            check(Files.size(preview) > 0, "decoded frame should contain pixels");
+        }
+
+        expectThrows(IOException.class, () -> GifAnimation.load(BackgroundChoice.none()),
+                "loading the none choice should fail cleanly");
+        expectThrows(IOException.class, () -> GifAnimation.load((Path) null),
+                "loading a null path should fail cleanly");
+        expectThrows(IOException.class, () -> GifAnimation.load(dir.resolve("missing.gif")),
+                "loading a missing file should fail cleanly");
+
+        // Static images decode to a single, non-animated frame.
+        Path png = dir.resolve("still.png");
+        check(ImageIO.write(solidImage(60, 30, 0x3366CC), "png", png.toFile()), "png should write");
+        GifAnimation still = GifAnimation.load(png);
+        check(still.frameCount() == 1 && !still.isAnimated() && still.durationMs() == 0,
+                "static images should decode as one still frame");
+        check(still.delaysMs()[0] == 0 && still.frameIndexAt(5000) == 0,
+                "static frame timing should always resolve to frame zero");
+        check(still.width() == 60 && still.height() == 30, "static dimensions should be preserved");
+    }
+
+    // --------------------------------------------------------------- TC32
+
+    private static void tc32BackgroundPersistenceAndGuards(Path dir) throws Exception {
+        Path dataDir = dir.resolve("data");
+        Path source = dir.resolve("poster.png");
+        check(ImageIO.write(solidImage(40, 24, 0x2299AA), "png", source.toFile()), "png should write");
+        BackgroundChoice custom = BackgroundSettings.installCustom(source, dataDir);
+        check(custom.isCustom() && Files.isRegularFile(custom.customFile()),
+                "installing custom art should copy it into the data folder");
+
+        Preferences node = Preferences.userRoot().node(
+                "com/eventpulse/test-bg-" + Long.toHexString(System.nanoTime()));
+        try {
+            node.clear();
+            BackgroundSettings.store(node, custom);
+            BackgroundChoice loaded = BackgroundSettings.load(node, dataDir);
+            check(custom.equals(loaded), "a custom choice should round-trip through Preferences");
+            check(custom.customName().equals(loaded.customName()),
+                    "the original display name should be remembered");
+            check(custom.equals(BackgroundSettings.lastCustom(node, dataDir)),
+                    "lastCustom should expose the installed artwork");
+
+            BackgroundChoice lights = BackgroundChoice.preset(BackgroundPreset.CAMPUS_LIGHTS);
+            BackgroundSettings.store(node, lights);
+            check(lights.equals(BackgroundSettings.load(node, dataDir)),
+                    "preset choices should round-trip through Preferences");
+            check(custom.equals(BackgroundSettings.lastCustom(node, dataDir)),
+                    "the last custom artwork should survive selecting a preset");
+
+            BackgroundSettings.store(node, BackgroundChoice.none());
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "none should round-trip through Preferences");
+            check(custom.equals(BackgroundSettings.lastCustom(node, dataDir)),
+                    "the last custom artwork should survive selecting none");
+
+            BackgroundSettings.store(node, null);
+            check(BackgroundSettings.defaultChoice().equals(BackgroundSettings.load(node, dataDir)),
+                    "storing null should persist the default festival stage");
+
+            node.put("background.mode", "unknown-mode");
+            check(BackgroundChoice.preset(BackgroundPreset.FESTIVAL_STAGE)
+                            .equals(BackgroundSettings.load(node, dataDir)),
+                    "an unknown mode should fall back to the stored preset");
+            node.put("background.mode", "preset");
+            node.put("background.preset", "deleted-preset");
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "an unknown preset id should fall back to none");
+
+            // Missing files and traversal attempts must never escape data/backgrounds.
+            BackgroundSettings.store(node, custom);
+            Files.delete(custom.customFile());
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "a deleted custom file should load as none");
+            check(BackgroundSettings.lastCustom(node, dataDir) == null,
+                    "a deleted custom file should not be offered as last custom");
+
+            Path outside = dataDir.resolve("escape.png");
+            check(ImageIO.write(solidImage(16, 16, 0xAA2244), "png", outside.toFile()), "png should write");
+            node.put("background.mode", "custom");
+            node.put("background.customFile", "..\\escape.png");
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "parent traversal in the custom file name must be rejected");
+            node.put("background.customFile", "../escape.png");
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "forward-slash traversal must be rejected too");
+            node.put("background.customFile", "   ");
+            check(BackgroundSettings.load(node, dataDir).isNone(),
+                    "blank custom file names should load as none");
+
+            check(BackgroundSettings.load(null, dataDir) != null,
+                    "a missing preference store should still yield the in-memory fallback");
+        } finally {
+            try {
+                node.removeNode();
+            } catch (Exception ignored) {
+                // Best-effort cleanup of the throw-away preference node.
+            }
+            BackgroundSettings.store(null, BackgroundSettings.defaultChoice());
+        }
+    }
+
+    // --------------------------------------------------------------- TC33
+
+    private static void tc33CustomArtworkImport(Path dir) throws Exception {
+        Path dataDir = dir.resolve("data");
+        Path folder = dataDir.resolve("backgrounds");
+
+        // PNG import, dedupe and self-install.
+        Path poster = dir.resolve("My Poster.PNG");
+        check(ImageIO.write(solidImage(64, 36, 0xCC4455), "png", poster.toFile()), "png should write");
+        BackgroundChoice pngChoice = BackgroundSettings.installCustom(poster, dataDir);
+        check(pngChoice.isCustom() && !pngChoice.isGif(), "PNG should install as static custom art");
+        check(pngChoice.customName().equals("My Poster.PNG"), "the original PNG name should be kept");
+        check(pngChoice.customFile().startsWith(folder.toAbsolutePath().normalize()),
+                "custom art must live inside data/backgrounds");
+        String storedName = pngChoice.customFile().getFileName().toString();
+        check(storedName.startsWith("custom-") && storedName.endsWith(".png"),
+                "stored file should use the hash name and a lower-case extension: " + storedName);
+        check(Arrays.equals(Files.readAllBytes(poster), Files.readAllBytes(pngChoice.customFile())),
+                "the copied file should match the original bytes");
+        check(countFiles(folder) == 1, "one import should create one stored file");
+
+        BackgroundChoice again = BackgroundSettings.installCustom(poster, dataDir);
+        check(again.equals(pngChoice), "re-installing identical art should return an equal choice");
+        check(countFiles(folder) == 1, "identical art must be deduplicated by content hash");
+        check(noTempFiles(folder), "imports must not leave .tmp files behind");
+
+        BackgroundChoice self = BackgroundSettings.installCustom(pngChoice.customFile(), dataDir);
+        check(self.customFile().equals(pngChoice.customFile()),
+                "re-installing stored art must not duplicate or corrupt it");
+        check(countFiles(folder) == 1, "self-install should not create extra files");
+
+        // JPEG with a .jpeg extension is normalised to .jpg and keeps its display name.
+        Path photo = dir.resolve("photo.jpeg");
+        check(ImageIO.write(solidImage(80, 45, 0x336699), "jpg", photo.toFile()), "jpeg should write");
+        BackgroundChoice jpegChoice = BackgroundSettings.installCustom(photo, dataDir);
+        check(jpegChoice.customName().equals("photo.jpeg"), "the .jpeg display name should be kept");
+        check(jpegChoice.customFile().getFileName().toString().endsWith(".jpg"),
+                ".jpeg files should be stored with a .jpg extension");
+        check(!jpegChoice.isGif(), "JPEG is not a GIF");
+        check(Arrays.equals(Files.readAllBytes(photo), Files.readAllBytes(jpegChoice.customFile())),
+                "the copied JPEG should match the original bytes");
+
+        // Animated GIF import keeps its animation when decoded.
+        Path animSource = dir.resolve("party.gif");
+        writeTestGif(animSource, 32, 18, new int[][]{{220, 40, 60}, {40, 180, 220}}, new int[]{12, 12});
+        BackgroundChoice gifChoice = BackgroundSettings.installCustom(animSource, dataDir);
+        check(gifChoice.isGif(), "GIF import should be flagged as GIF");
+        check(gifChoice.customFile().getFileName().toString().endsWith(".gif"),
+                "GIF should be stored as .gif");
+        GifAnimation decoded = GifAnimation.load(gifChoice);
+        check(decoded.isAnimated() && decoded.frameCount() == 2 && decoded.durationMs() == 240,
+                "imported GIF should still decode with both frames and delays");
+
+        // Rejections leave the backgrounds folder untouched.
+        check(countFiles(folder) == 3, "three distinct accepted imports should produce three files");
+        Path text = dir.resolve("notes.txt");
+        Files.writeString(text, "not an image");
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(text, dataDir),
+                "unsupported extensions should be rejected");
+        Path empty = dir.resolve("empty.png");
+        Files.write(empty, new byte[0]);
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(empty, dataDir),
+                "empty files should be rejected");
+        Path junk = dir.resolve("junk.png");
+        Files.writeString(junk, "this is not a PNG");
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(junk, dataDir),
+                "unreadable images should be rejected");
+        Path fakeGif = dir.resolve("fake.gif");
+        Files.writeString(fakeGif, "GIF89a");
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(fakeGif, dataDir),
+                "truncated GIFs should be rejected");
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(dir.resolve("ghost.png"), dataDir),
+                "missing files should be rejected");
+        expectThrows(IllegalArgumentException.class,
+                () -> BackgroundSettings.installCustom(null, dataDir),
+                "null sources should be rejected");
+        check(countFiles(folder) == 3 && noTempFiles(folder),
+                "rejected imports must not leave files behind in data/backgrounds");
+    }
+
+    // --------------------------------------------------------------- TC34
+
+    private static void tc34GifDecoderTimingAndCaps(Path dir) throws Exception {
+        Path gif = dir.resolve("three.gif");
+        writeTestGif(gif, 48, 27,
+                new int[][]{{224, 32, 32}, {32, 192, 64}, {32, 64, 224}},
+                new int[]{10, 20, 5});
+        GifAnimation animation = GifAnimation.load(gif);
+        check(animation.frameCount() == 3 && animation.isAnimated(), "all three GIF frames should load");
+        check(animation.width() == 48 && animation.height() == 27, "GIF dimensions should be preserved");
+        check(animation.durationMs() == 350, "delays 10+20+5 centiseconds should total 350 ms");
+        int[] delays = animation.delaysMs();
+        check(delays[0] == 100 && delays[1] == 200 && delays[2] == 50,
+                "centisecond delays should convert to milliseconds: " + Arrays.toString(delays));
+        delays[0] = 999;
+        check(animation.delaysMs()[0] == 100, "delaysMs should return a defensive copy");
+
+        check(animation.frameIndexAt(-50) == 0, "negative elapsed time should clamp to frame zero");
+        check(animation.frameIndexAt(0) == 0 && animation.frameIndexAt(99) == 0,
+                "first frame covers [0, 100) ms");
+        check(animation.frameIndexAt(100) == 1 && animation.frameIndexAt(299) == 1,
+                "second frame covers [100, 300) ms");
+        check(animation.frameIndexAt(300) == 2 && animation.frameIndexAt(349) == 2,
+                "third frame covers [300, 350) ms");
+        check(animation.frameIndexAt(350) == 0 && animation.frameIndexAt(449) == 0,
+                "elapsed time should wrap at the loop boundary");
+        check(animation.frameIndexAt(350L * 10_000 + 450) == 1,
+                "large elapsed times should wrap with the modulo loop duration");
+        check(animation.frameAt(250) == animation.frames().get(1),
+                "frameAt should resolve through the same timeline");
+
+        // Dominant-channel checks confirm each frame carries distinct pixels.
+        check(isDominant(animation.frameAt(50), 0), "frame 0 should be red");
+        check(isDominant(animation.frameAt(150), 1), "frame 1 should be green");
+        check(isDominant(animation.frameAt(320), 2), "frame 2 should be blue");
+
+        // Zero delays default to 100 ms; tiny and huge delays clamp to [20, 2000] ms.
+        Path zero = dir.resolve("zero.gif");
+        writeTestGif(zero, 12, 12, new int[][]{{200, 200, 0}, {0, 200, 200}}, new int[]{0, 0});
+        GifAnimation zeroAnim = GifAnimation.load(zero);
+        int[] zd = zeroAnim.delaysMs();
+        check(zd[0] == 100 && zd[1] == 100 && zeroAnim.durationMs() == 200,
+                "zero-delay GIF frames should default to 100 ms: " + Arrays.toString(zd));
+        Path clamped = dir.resolve("clamped.gif");
+        writeTestGif(clamped, 12, 12, new int[][]{{10, 20, 200}, {200, 20, 10}}, new int[]{1, 300});
+        GifAnimation clampedAnim = GifAnimation.load(clamped);
+        int[] cd = clampedAnim.delaysMs();
+        check(cd[0] == 20 && cd[1] == 2000 && clampedAnim.durationMs() == 2020,
+                "delays should clamp to [20, 2000] ms: " + Arrays.toString(cd));
+
+        // Single-frame GIF behaves like a static image.
+        Path single = dir.resolve("single.gif");
+        writeTestGif(single, 12, 12, new int[][]{{120, 120, 120}}, new int[]{10});
+        GifAnimation singleAnim = GifAnimation.load(single);
+        check(singleAnim.frameCount() == 1 && !singleAnim.isAnimated()
+                        && singleAnim.durationMs() == 0 && singleAnim.delaysMs()[0] == 0,
+                "a one-frame GIF should be treated as static");
+
+        // Frame count is capped at MAX_FRAMES for runaway GIFs.
+        int[][] many = new int[150][3];
+        int[] manyDelays = new int[150];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = new int[]{i * 3 % 255, 120, 200};
+            manyDelays[i] = 10;
+        }
+        Path huge = dir.resolve("many.gif");
+        writeTestGif(huge, 8, 8, many, manyDelays);
+        GifAnimation capped = GifAnimation.load(huge);
+        check(capped.frameCount() == GifAnimation.MAX_FRAMES,
+                "GIF decoding should cap at " + GifAnimation.MAX_FRAMES + " frames, got "
+                        + capped.frameCount());
+        check(capped.durationMs() == GifAnimation.MAX_FRAMES * 100,
+                "the capped animation should keep only the retained frames' duration");
+
+        // Oversized static images are scaled down to MAX_SIDE on the long edge.
+        Path wide = dir.resolve("wide.png");
+        check(ImageIO.write(solidImage(2000, 1000, 0x445566), "png", wide.toFile()), "png should write");
+        GifAnimation wideAnim = GifAnimation.load(wide);
+        check(wideAnim.width() == GifAnimation.MAX_SIDE && wideAnim.height() == 720,
+                "wide images should scale to 1440px on the long edge: "
+                        + wideAnim.width() + "x" + wideAnim.height());
+        Path tall = dir.resolve("tall.png");
+        check(ImageIO.write(solidImage(500, 1600, 0x665544), "png", tall.toFile()), "png should write");
+        GifAnimation tallAnim = GifAnimation.load(tall);
+        check(tallAnim.width() == 450 && tallAnim.height() == GifAnimation.MAX_SIDE,
+                "tall images should scale to 1440px on the long edge: "
+                        + tallAnim.width() + "x" + tallAnim.height());
+    }
+
+    // --------------------------------------------------------------- TC35
+
+    private static void tc35FestivalMusicComposition(Path dir) throws Exception {
+        check(FestivalMusic.BPM == 126, "the soundtrack tempo should stay at 126 BPM");
+        check(FestivalMusic.TOTAL_TICKS == 480 * 4 * 8,
+                "the sequence should span 8 bars of 4/4 at 480 PPQ");
+        Sequence sequence = FestivalMusic.compose();
+        check(sequence.getDivisionType() == Sequence.PPQ && sequence.getResolution() == 480,
+                "the sequence should use PPQ timing at 480 ticks per quarter");
+        Track[] tracks = sequence.getTracks();
+        check(tracks.length == 6, "the score should have conductor + 5 instrument tracks");
+        check(FestivalMusic.trackCount() == tracks.length,
+                "trackCount should report the composed track count");
+
+        int noteOns = 0;
+        int noteOffs = 0;
+        Set<Integer> noteChannels = new TreeSet<>();
+        int tempoEvents = 0;
+        int tempoValue = 0;
+        boolean timeSignatureFound = false;
+        int programChannels = 0;
+        for (Track track : tracks) {
+            check(track.size() > 0, "no composed track should be empty");
+            boolean endFound = false;
+            long lastTick = -1;
+            for (int i = 0; i < track.size(); i++) {
+                MidiEvent event = track.get(i);
+                long tick = event.getTick();
+                check(tick >= 0 && tick <= FestivalMusic.TOTAL_TICKS,
+                        "events must stay inside the 8-bar window, saw tick " + tick);
+                check(tick >= lastTick, "events should be ordered by tick");
+                lastTick = tick;
+                MidiMessage message = event.getMessage();
+                if (message instanceof ShortMessage shortMessage) {
+                    check(shortMessage.getData1() >= 0 && shortMessage.getData1() <= 127
+                                    && shortMessage.getData2() >= 0 && shortMessage.getData2() <= 127,
+                            "MIDI data bytes must stay in 0..127");
+                    int command = shortMessage.getCommand();
+                    if (command == ShortMessage.NOTE_ON && shortMessage.getData2() > 0) {
+                        noteOns++;
+                        noteChannels.add(shortMessage.getChannel());
+                    } else if (command == ShortMessage.NOTE_OFF
+                            || (command == ShortMessage.NOTE_ON && shortMessage.getData2() == 0)) {
+                        noteOffs++;
+                    } else if (command == ShortMessage.PROGRAM_CHANGE) {
+                        programChannels++;
+                    }
+                } else if (message instanceof MetaMessage meta) {
+                    if (meta.getType() == 0x51) {
+                        tempoEvents++;
+                        byte[] data = meta.getData();
+                        check(data.length == 3, "tempo meta events carry three bytes");
+                        tempoValue = ((data[0] & 0xFF) << 16) | ((data[1] & 0xFF) << 8)
+                                | (data[2] & 0xFF);
+                    } else if (meta.getType() == 0x58) {
+                        byte[] data = meta.getData();
+                        timeSignatureFound = data.length >= 2 && data[0] == 4 && data[1] == 2;
+                    } else if (meta.getType() == 0x2F) {
+                        endFound = true;
+                        check(tick == FestivalMusic.TOTAL_TICKS,
+                                "end-of-track should sit on the loop boundary");
+                    }
+                }
+            }
+            check(endFound, "every composed track should end with an End of Track meta event");
+        }
+        check(tempoEvents == 1, "the conductor track should declare exactly one tempo");
+        int expectedTempo = Math.round(60_000_000f / FestivalMusic.BPM);
+        check(Math.abs(tempoValue - expectedTempo) <= 1,
+                "tempo should match 126 BPM (" + expectedTempo + " us/quarter), got " + tempoValue);
+        check(timeSignatureFound, "the conductor track should declare 4/4 time");
+        check(programChannels == 4,
+                "four melodic tracks should select synth programs (drums use the kit)");
+        check(noteChannels.equals(new TreeSet<>(List.of(0, 1, 2, 3, 9))),
+                "notes should span lead, pad, bass, arp and the drum channel: " + noteChannels);
+        check(noteOns > 400, "the 8-bar score should contain a full arrangement, got " + noteOns);
+        check(noteOffs == noteOns, "every note-on should have a matching note-off");
+        check(FestivalMusic.noteOnCount() == noteOns,
+                "noteOnCount should match the composed sequence");
+
+        // Composition is pure data and must be repeatable.
+        Sequence second = FestivalMusic.compose();
+        check(second.getTracks().length == tracks.length,
+                "recomposing should produce the same track layout");
+        check(FestivalMusic.noteOnCount() == noteOns, "recomposing should be deterministic");
+
+        // Lifecycle helpers are safe without opening an audio device.
+        FestivalMusic music = new FestivalMusic();
+        check(!music.isPlaying(), "a fresh soundtrack should not be playing");
+        music.stop();
+        check(!music.isPlaying(), "stopping an idle soundtrack should be a safe no-op");
+        check(!FestivalIntro.isShowing(null), "isShowing(null) should be false");
+        FestivalIntro.skip(null);
+        FestivalIntro.setMusicSuppressed(true);
+        FestivalIntro.setMusicSuppressed(false);
+    }
+
+    // --------------------------------------------------------------- TC36
+
+    private static void tc36MotionAndIntroPreferences(Path dir) throws Exception {
+        boolean originalReduced = Motion.isReduced();
+        boolean originalEnabled = IntroPreferences.isEnabled();
+        boolean originalSound = IntroPreferences.isSoundEnabled();
+        boolean originalSuppressed = FestivalIntro.isSuppressed();
+
+        int[] motionCalls = {0};
+        boolean[] lastMotion = {originalReduced};
+        java.util.function.Consumer<Boolean> motionListener = value -> {
+            motionCalls[0]++;
+            lastMotion[0] = value;
+        };
+        int[] bgCalls = {0};
+        Runnable bgCounter = () -> bgCalls[0]++;
+        Runnable bgThrowing = () -> {
+            throw new IllegalStateException("stale listener");
+        };
+
+        try {
+            Motion.addListener(motionListener);
+            Motion.setReduced(!originalReduced);
+            check(Motion.isReduced() == !originalReduced, "setReduced should flip the in-memory flag");
+            check(motionCalls[0] == 1 && lastMotion[0] == !originalReduced,
+                    "motion listeners should receive the new value");
+            Motion.setReduced(originalReduced);
+            check(motionCalls[0] == 2 && lastMotion[0] == originalReduced,
+                    "restoring motion should notify listeners again");
+            Motion.removeListener(motionListener);
+            Motion.setReduced(!originalReduced);
+            check(motionCalls[0] == 2, "removed motion listeners should not be called");
+            Motion.setReduced(originalReduced);
+            check(Motion.isReduced() == originalReduced, "original reduce-motion preference restored");
+            check(Motion.stagger(2, 50) == (originalReduced ? 0 : 100),
+                    "stagger should collapse to zero when motion is reduced");
+
+            // Easing helpers clamp out-of-range inputs.
+            check(Math.abs(Motion.easeOutCubic(0f)) < 1e-6f
+                            && Math.abs(Motion.easeOutCubic(1f) - 1f) < 1e-6f,
+                    "easeOutCubic should map 0..1 to 0..1");
+            check(Math.abs(Motion.easeOutCubic(-2f)) < 1e-6f
+                            && Math.abs(Motion.easeOutCubic(5f) - 1f) < 1e-6f,
+                    "easeOutCubic should clamp out-of-range progress");
+            check(Motion.easeInOut(-1f) == 0f && Math.abs(Motion.easeInOut(1f) - 1f) < 1e-6f,
+                    "easeInOut should clamp out-of-range progress");
+            check(Math.abs(Motion.easeInOut(0.5f) - 0.5f) < 1e-6f,
+                    "easeInOut should be symmetric at 0.5");
+            check(Motion.lerp(10, 20, 0.5f) == 15 && Motion.lerp(10, 20, 2f) == 20
+                            && Motion.lerp(10, 20, -1f) == 10,
+                    "lerp should clamp its progress amount");
+
+            // Intro switches persist to the shared appearance node and restore cleanly.
+            IntroPreferences.setEnabled(!originalEnabled);
+            check(IntroPreferences.isEnabled() == !originalEnabled,
+                    "intro enable switch should change immediately");
+            IntroPreferences.setSoundEnabled(!originalSound);
+            check(IntroPreferences.isSoundEnabled() == !originalSound,
+                    "intro music switch should change immediately");
+            Preferences prefs = PreferenceSupport.node("com/eventpulse/appearance");
+            if (prefs != null) {
+                check(prefs.getBoolean("festivalIntro.enabled", originalEnabled) == !originalEnabled,
+                        "intro enable switch should be written to Preferences");
+                check(prefs.getBoolean("festivalIntro.sound", originalSound) == !originalSound,
+                        "intro music switch should be written to Preferences");
+            }
+            IntroPreferences.setEnabled(originalEnabled);
+            IntroPreferences.setSoundEnabled(originalSound);
+            check(IntroPreferences.isEnabled() == originalEnabled
+                            && IntroPreferences.isSoundEnabled() == originalSound,
+                    "intro switches should restore");
+
+            FestivalIntro.setSuppressed(true);
+            check(FestivalIntro.isSuppressed(), "intro suppression flag should toggle");
+            FestivalIntro.setSuppressed(originalSuppressed);
+            check(FestivalIntro.isSuppressed() == originalSuppressed, "suppression flag should restore");
+
+            // Session override notifies listeners and beats any stored choice.
+            BackgroundSettings.addListener(bgCounter);
+            BackgroundSettings.addListener(bgThrowing);
+            BackgroundSettings.setSessionOverride(
+                    BackgroundChoice.preset(BackgroundPreset.CULTURAL_NIGHT));
+            check(bgCalls[0] == 1, "background listeners should fire on session override");
+            check(BackgroundSettings.current().equals(
+                            BackgroundChoice.preset(BackgroundPreset.CULTURAL_NIGHT)),
+                    "session override should take precedence in current()");
+            BackgroundSettings.setSessionOverride(
+                    BackgroundChoice.preset(BackgroundPreset.CAMPUS_LIGHTS));
+            check(bgCalls[0] == 2, "failing listeners must not block later listeners");
+            check(BackgroundSettings.current().preset() == BackgroundPreset.CAMPUS_LIGHTS,
+                    "a new session override should replace the previous one");
+            BackgroundSettings.setSessionOverride(null);
+            check(bgCalls[0] == 3, "clearing via null override should notify listeners");
+            check(BackgroundSettings.current() != null, "current() should never be null");
+            BackgroundSettings.removeListener(bgThrowing);
+            BackgroundSettings.clearSessionOverride();
+            check(bgCalls[0] == 4, "clearSessionOverride should notify listeners");
+            BackgroundSettings.removeListener(bgCounter);
+            BackgroundSettings.setSessionOverride(BackgroundChoice.none());
+            check(bgCalls[0] == 4, "removed background listeners should not be called");
+            check(BackgroundSettings.defaultChoice().equals(
+                            BackgroundChoice.preset(BackgroundPreset.FESTIVAL_STAGE)),
+                    "the default background should be the festival stage");
+            check(BackgroundSettings.MAX_CUSTOM_BYTES == 60L * 1024L * 1024L,
+                    "custom artwork should stay bounded to 60 MB");
+        } finally {
+            Motion.removeListener(motionListener);
+            BackgroundSettings.removeListener(bgCounter);
+            BackgroundSettings.removeListener(bgThrowing);
+            Motion.setReduced(originalReduced);
+            IntroPreferences.setEnabled(originalEnabled);
+            IntroPreferences.setSoundEnabled(originalSound);
+            FestivalIntro.setSuppressed(originalSuppressed);
+            BackgroundSettings.clearSessionOverride();
+        }
+    }
+
+    private static long countFiles(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) {
+            return 0;
+        }
+        try (var files = Files.list(folder)) {
+            return files.count();
+        }
+    }
+
+    private static boolean noTempFiles(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) {
+            return true;
+        }
+        try (var files = Files.list(folder)) {
+            return files.noneMatch(path -> path.getFileName().toString().endsWith(".tmp"));
+        }
+    }
+
+    private static boolean isDominant(BufferedImage frame, int channel) {
+        int rgb = frame.getRGB(frame.getWidth() / 2, frame.getHeight() / 2);
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        return switch (channel) {
+            case 0 -> r > 170 && g < 110 && b < 110;
+            case 1 -> g > 140 && r < 110 && b < 110;
+            default -> b > 170 && r < 110 && g < 110;
+        };
+    }
+
+    private static BufferedImage solidImage(int width, int height, int rgb) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        try {
+            g2.setColor(new Color(rgb));
+            g2.fillRect(0, 0, width, height);
+        } finally {
+            g2.dispose();
+        }
+        return image;
+    }
+
+    private static void writeTestGif(Path file, int width, int height, int[][] colors,
+                                     int[] delaysCentis) throws IOException {
+        var writers = ImageIO.getImageWritersByFormatName("gif");
+        check(writers.hasNext(), "a GIF writer should be available in the JDK");
+        ImageWriter writer = writers.next();
+        try (ImageOutputStream stream = ImageIO.createImageOutputStream(file.toFile())) {
+            writer.setOutput(stream);
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            writer.prepareWriteSequence(null);
+            for (int i = 0; i < colors.length; i++) {
+                BufferedImage frame = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                Graphics2D g2 = frame.createGraphics();
+                try {
+                    g2.setColor(new Color(colors[i][0], colors[i][1], colors[i][2]));
+                    g2.fillRect(0, 0, width, height);
+                } finally {
+                    g2.dispose();
+                }
+                ImageTypeSpecifier type = ImageTypeSpecifier.createFromRenderedImage(frame);
+                IIOMetadata meta = writer.getDefaultImageMetadata(type, param);
+                String format = meta.getNativeMetadataFormatName();
+                IIOMetadataNode root = (IIOMetadataNode) meta.getAsTree(format);
+                IIOMetadataNode gce = null;
+                for (org.w3c.dom.Node node = root.getFirstChild(); node != null;
+                     node = node.getNextSibling()) {
+                    if (node instanceof IIOMetadataNode candidate
+                            && "GraphicControlExtension".equals(candidate.getNodeName())) {
+                        gce = candidate;
+                        break;
+                    }
+                }
+                if (gce == null) {
+                    gce = new IIOMetadataNode("GraphicControlExtension");
+                    root.appendChild(gce);
+                }
+                gce.setAttribute("disposalMethod", "none");
+                gce.setAttribute("userInputFlag", "FALSE");
+                gce.setAttribute("transparentColorFlag", "FALSE");
+                gce.setAttribute("delayTime", String.valueOf(delaysCentis[i]));
+                gce.setAttribute("transparentColorIndex", "0");
+                meta.setFromTree(format, root);
+                writer.writeToSequence(new IIOImage(frame, null, meta), param);
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
         }
     }
 

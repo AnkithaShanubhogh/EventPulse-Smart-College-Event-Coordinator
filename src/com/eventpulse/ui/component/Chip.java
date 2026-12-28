@@ -16,7 +16,8 @@ import java.awt.event.MouseEvent;
 public class Chip extends RoundedPanel {
 
     private final JLabel label;
-    private final Color foreground;
+    private Color foreground;
+    private Color baseOutline;
     private Runnable onClick;
     private boolean hovered;
     private boolean selected;
@@ -63,6 +64,21 @@ public class Chip extends RoundedPanel {
         label.setText(text);
     }
 
+    /** Updates the chip colours, e.g. when the header sits over festival artwork. */
+    public void setColors(Color foreground, Color background) {
+        this.foreground = foreground;
+        label.setForeground(foreground);
+        setFillColor(background);
+        updateOutline();
+        repaint();
+    }
+
+    /** Outline shown while the chip is neither selected nor hovered (null = none). */
+    public void setBaseOutline(Color color) {
+        this.baseOutline = color;
+        updateOutline();
+    }
+
     /** Makes this chip act as a clickable filter/action pill with hover feedback. */
     public void setOnClick(Runnable onClick) {
         this.onClick = onClick;
@@ -88,7 +104,8 @@ public class Chip extends RoundedPanel {
         } else if (hovered && onClick != null) {
             setOutlineColor(Theme.alpha(foreground, 140));
         } else {
-            setOutlineColor(null);
+            setOutlineColor(baseOutline);
         }
+        repaint();
     }
 }

@@ -5,6 +5,7 @@ import com.eventpulse.exception.InvalidLoginException;
 import com.eventpulse.model.Student;
 import com.eventpulse.service.dto.StudentSignup;
 import com.eventpulse.util.PreferenceSupport;
+import com.eventpulse.ui.component.FestivalIntro;
 import com.eventpulse.ui.component.FormGrid;
 import com.eventpulse.ui.component.Confetti;
 import com.eventpulse.ui.component.GlowButton;
@@ -455,12 +456,27 @@ public class LoginFrame extends JFrame {
         JFrame workspace = target == Portal.ADMIN
                 ? new MainFrame(context)
                 : new StudentMainFrame(context);
+        String toast = target == Portal.ADMIN
+                ? "Signed in as administrator. Let us make today count."
+                : "Welcome back to EventPulse. Your next event is waiting.";
+        enterWorkspace(workspace, toast);
+    }
+
+    /**
+     * Shows the workspace and plays the festival intro when enabled. The
+     * welcome toast and confetti wait until the intro ends so they are not
+     * hidden behind the overlay.
+     */
+    private void enterWorkspace(JFrame workspace, String toast) {
         workspace.setVisible(true);
         SwingUtilities.invokeLater(() -> {
-            ToastHost.success(workspace.getContentPane(), target == Portal.ADMIN
-                    ? "Signed in as administrator. Let us make today count."
-                    : "Welcome back to EventPulse. Your next event is waiting.");
-            Confetti.burst(workspace.getContentPane());
+            Runnable celebrate = () -> {
+                ToastHost.success(workspace.getContentPane(), toast);
+                Confetti.burst(workspace.getContentPane());
+            };
+            if (!FestivalIntro.maybeShow(workspace, celebrate)) {
+                celebrate.run();
+            }
         });
     }
 
@@ -518,13 +534,8 @@ public class LoginFrame extends JFrame {
                         password.getPassword(), confirm.getPassword()));
                 context.authService.loginStudent(student.getUsn(), password.getPassword());
                 dispose();
-                StudentMainFrame workspace = new StudentMainFrame(context);
-                workspace.setVisible(true);
-                SwingUtilities.invokeLater(() -> {
-                    ToastHost.success(workspace.getContentPane(),
-                            "Account created. Welcome to EventPulse, " + student.getName() + ".");
-                    Confetti.burst(workspace.getContentPane());
-                });
+                enterWorkspace(new StudentMainFrame(context),
+                        "Account created. Welcome to EventPulse, " + student.getName() + ".");
                 return;
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, friendly(ex.getMessage()),

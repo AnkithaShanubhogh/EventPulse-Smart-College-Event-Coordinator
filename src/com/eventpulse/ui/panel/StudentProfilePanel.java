@@ -6,6 +6,7 @@ import com.eventpulse.security.AccessControl;
 import com.eventpulse.ui.Refreshable;
 import com.eventpulse.ui.Theme;
 import com.eventpulse.ui.Ui;
+import com.eventpulse.ui.component.BackgroundCard;
 import com.eventpulse.ui.component.CardPanel;
 import com.eventpulse.ui.component.FormGrid;
 import com.eventpulse.ui.component.MessageLabel;
@@ -17,6 +18,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -135,15 +137,15 @@ public class StudentProfilePanel extends JPanel implements Refreshable {
         return row;
     }
 
-    private JPanel buildRightColumn() {
-        JPanel column = new JPanel();
-        column.setOpaque(false);
-        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+    private JComponent buildRightColumn() {
+        JPanel column = Ui.scrollableColumn();
+        column.add(new BackgroundCard(this));
+        column.add(Box.createVerticalStrut(16));
         column.add(buildDetailsCard());
         column.add(Box.createVerticalStrut(16));
         column.add(buildPasswordCard());
         column.add(Box.createVerticalGlue());
-        return column;
+        return Ui.transparentScroll(column);
     }
 
     private CardPanel buildDetailsCard() {

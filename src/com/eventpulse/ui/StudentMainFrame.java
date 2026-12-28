@@ -3,9 +3,14 @@ package com.eventpulse.ui;
 import com.eventpulse.AppContext;
 import com.eventpulse.security.AccessControl;
 import com.eventpulse.security.Session;
-import com.eventpulse.ui.component.AuroraPanel;
+import com.eventpulse.ui.component.BackgroundChoice;
+import com.eventpulse.ui.component.BackgroundLayer;
+import com.eventpulse.ui.component.BackgroundPickerDialog;
+import com.eventpulse.ui.component.BackgroundPreset;
+import com.eventpulse.ui.component.BackgroundSettings;
 import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.CommandPalette;
+import com.eventpulse.ui.component.FestivalIntro;
 import com.eventpulse.ui.component.GradientPanel;
 import com.eventpulse.ui.component.NavButton;
 import com.eventpulse.ui.component.PageFade;
@@ -29,6 +34,7 @@ import javax.swing.JLayer;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -85,9 +91,16 @@ public class StudentMainFrame extends JFrame {
 
     private JLabel titleLabel;
     private JLabel subtitleLabel;
+    private JLabel dateLabel;
+    private Chip searchChip;
+    private Chip backgroundChip;
+    private RoundedPanel dateChipPanel;
+    private BackgroundLayer backgroundLayer;
     private String currentCard = "dashboard";
     private JLayer<JComponent> pageLayer;
     private long lastSystemCheck;
+    private final Runnable backgroundListener =
+            () -> SwingUtilities.invokeLater(this::applyHeaderChrome);
 
     public StudentMainFrame(AppContext context) {
         this.context = context;
@@ -104,6 +117,8 @@ public class StudentMainFrame extends JFrame {
 
         installShortcuts();
         installSystemWatcher();
+        BackgroundSettings.addListener(backgroundListener);
+        applyHeaderChrome();
         showCard("dashboard");
     }
 
@@ -224,7 +239,8 @@ public class StudentMainFrame extends JFrame {
     }
 
     private JPanel buildContent() {
-        JPanel main = new AuroraPanel(new BorderLayout());
+        backgroundLayer = new BackgroundLayer(new BorderLayout());
+        JPanel main = backgroundLayer;
 
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
@@ -241,11 +257,19 @@ public class StudentMainFrame extends JFrame {
 
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         right.setOpaque(false);
-        Chip searchChip = new Chip("Ctrl+K", Theme.TEXT, Theme.CARD);
-        searchChip.setOutlineColor(Theme.BORDER);
+        searchChip = new Chip("Ctrl+K", Theme.TEXT, Theme.CARD);
+        searchChip.setBaseOutline(Theme.BORDER);
         searchChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
         searchChip.setOnClick(this::openPalette);
         right.add(searchChip);
+
+        backgroundChip = new Chip("Background", Color.WHITE, Theme.NAVY);
+        backgroundChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
+        backgroundChip.setToolTipText(
+                "Choose an animated school-event background or insert your own GIF, PNG or JPG");
+        backgroundChip.setOnClick(() -> BackgroundPickerDialog.show(this));
+        right.add(backgroundChip);
+
         Chip accentChip = new Chip(Theme.accent().label(), Theme.ACCENT_DARK, Theme.ACCENT_LIGHT);
         accentChip.setBorder(BorderFactory.createEmptyBorder(7, 11, 7, 11));
         accentChip.setToolTipText("Click to switch accent color palette");
@@ -260,16 +284,17 @@ public class StudentMainFrame extends JFrame {
         portalChip.add(Ui.label("STUDENT PORTAL", 10, Font.BOLD,
                 Theme.isDark() ? Theme.CYAN : new Color(0x0E8C86)));
 
-        RoundedPanel dateChip = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        dateChip.setFillColor(Theme.CARD);
-        dateChip.setOutlineColor(Theme.BORDER);
-        dateChip.setArc(999);
-        dateChip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        dateChipPanel = new RoundedPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        dateChipPanel.setFillColor(Theme.CARD);
+        dateChipPanel.setOutlineColor(Theme.BORDER);
+        dateChipPanel.setArc(999);
+        dateChipPanel.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy"));
-        dateChip.add(Ui.label(today, 12, Font.BOLD, Theme.MUTED));
+        dateLabel = Ui.label(today, 12, Font.BOLD, Theme.MUTED);
+        dateChipPanel.add(dateLabel);
 
         right.add(portalChip);
-        right.add(dateChip);
+        right.add(dateChipPanel);
         header.add(titles, BorderLayout.WEST);
         header.add(right, BorderLayout.EAST);
         main.add(header, BorderLayout.NORTH);
@@ -292,6 +317,39 @@ public class StudentMainFrame extends JFrame {
 
     private void registerCard(String key, Supplier<JComponent> factory) {
         cardFactories.put(key, factory);
+    }
+
+    /** Keeps the header legible over bright festival artwork. */
+    private void applyHeaderChrome() {
+        if (titleLabel == null || backgroundLayer == null) {
+            return;
+        }
+        boolean artwork = backgroundLayer.hasArtwork();
+        if (artwork) {
+            Color glass = new Color(10, 14, 34, 150);
+            Color rim = new Color(255, 255, 255, 64);
+            titleLabel.setForeground(Color.WHITE);
+            subtitleLabel.setForeground(new Color(0xDCE4F8));
+            searchChip.setColors(Color.WHITE, glass);
+            searchChip.setBaseOutline(rim);
+            backgroundChip.setColors(Color.WHITE, glass);
+            backgroundChip.setBaseOutline(rim);
+            dateChipPanel.setFillColor(new Color(10, 14, 34, 130));
+            dateChipPanel.setOutlineColor(new Color(255, 255, 255, 56));
+            dateLabel.setForeground(Color.WHITE);
+        } else {
+            titleLabel.setForeground(Theme.TEXT);
+            subtitleLabel.setForeground(Theme.MUTED);
+            searchChip.setColors(Theme.TEXT, Theme.CARD);
+            searchChip.setBaseOutline(Theme.BORDER);
+            backgroundChip.setColors(Color.WHITE, Theme.NAVY);
+            backgroundChip.setBaseOutline(null);
+            dateChipPanel.setFillColor(Theme.CARD);
+            dateChipPanel.setOutlineColor(Theme.BORDER);
+            dateLabel.setForeground(Theme.MUTED);
+        }
+        backgroundChip.revalidate();
+        backgroundChip.repaint();
     }
 
     /** Creates the screen on first use, then reuses it for every later visit. */
@@ -364,10 +422,23 @@ public class StudentMainFrame extends JFrame {
                         () -> switchTheme(Theme.Mode.SYSTEM)),
                 new CommandPalette.Command("Cycle accent color", "Color",
                         () -> switchAccent(Theme.nextAccent())),
+                new CommandPalette.Command("Background: Choose or insert GIF/image", "Background",
+                        () -> BackgroundPickerDialog.show(this)),
+                new CommandPalette.Command("Background: None (aurora)", "Background",
+                        () -> BackgroundSettings.save(BackgroundChoice.none())),
+                new CommandPalette.Command("Replay festival intro", "Intro",
+                        () -> FestivalIntro.replay(this)),
                 new CommandPalette.Command("Log out", "Account", this::logout)));
         for (Theme.Accent accent : Theme.Accent.values()) {
             extras.add(new CommandPalette.Command("Color: " + accent.label(), "Color",
                     () -> switchAccent(accent)));
+        }
+        for (BackgroundPreset preset : BackgroundPreset.values()) {
+            if (preset.isNone()) {
+                continue;
+            }
+            extras.add(new CommandPalette.Command("Background: " + preset.label(), "Background",
+                    () -> BackgroundSettings.save(BackgroundChoice.preset(preset))));
         }
         CommandPalette.show(this, CommandPalette.navigationCommands(PAGES, this::showCard, extras));
     }
@@ -431,6 +502,12 @@ public class StudentMainFrame extends JFrame {
         context.authService.logout();
         dispose();
         new LoginFrame(context).setVisible(true);
+    }
+
+    @Override
+    public void dispose() {
+        BackgroundSettings.removeListener(backgroundListener);
+        super.dispose();
     }
 
     private static String friendly(String message) {

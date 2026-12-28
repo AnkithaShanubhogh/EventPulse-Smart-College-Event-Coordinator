@@ -557,9 +557,101 @@ Foreign keys use `ON DELETE CASCADE` to keep registrations and attendance consis
 | Arrays | USN array in the binary search, CSV row arrays, activity counts |
 | Collections | `ArrayList`, `HashMap`, `LinkedHashMap`, streams |
 | Generics | `Repository<T>`, `AbstractCsvRepository<T>`, `JComboBox<T>` |
-| Enums | `Role`, `EventStatus`, `RegistrationStatus`, `AttendanceStatus` |
-| Exception handling | Checked domain exceptions, `AccessDeniedException`, `StorageException` |
-| File handling | `CsvUtil`, `AbstractCsvRepository`, `PropertiesAdminRepository` |
-| GUI / event handling | Swing panels, listeners, `CardLayout`, `JTable`, custom `paintComponent` |
-| Threading basics | Startup and dialogs on the Swing event dispatch thread; `javax.swing.Timer` for chart animation |
-| Security | PBKDF2 hashing, role sessions, service-layer authorization and ownership checks |
+| Enums | `Role`, `EventStatus`, `RegistrationStatus`, `AttendanceStatus`, `BackgroundPreset` |
+| Exception handling | Checked domain exceptions, `AccessDeniedException`, `StorageException`; friendly `IllegalArgumentException`/`IOException` handling for artwork import |
+| File handling | `CsvUtil`, `AbstractCsvRepository`, `PropertiesAdminRepository`, `BackgroundSettings` (hash-named copies in `data/backgrounds/`), `GifAnimation` |
+| GUI / event handling | Swing panels, listeners, `CardLayout`, `JTable`, custom `paintComponent`, Java2D glass-pane overlay (`FestivalIntro`), layered backdrop (`BackgroundLayer`), key bindings |
+| Threading basics | Startup and dialogs on the Swing event dispatch thread; `javax.swing.Timer` for chart, backdrop and intro animation; daemon scene loader in the intro |
+| Security | PBKDF2 hashing, role sessions, service-layer authorization and ownership checks; path-traversal guards and image validation on custom backgrounds |
+| Multimedia APIs (JDK) | `javax.imageio` GIF writer/reader (`BackgroundGifGenerator`, `GifAnimation`), Java2D procedural art, `javax.sound.midi` sequence composition (`FestivalMusic`) |
+
+---
+
+## 15. Festival background, intro and soundtrack subsystem
+
+### Class collaboration
+
+```text
+BackgroundPreset (enum: NONE, FESTIVAL_STAGE, CAMPUS_LIGHTS, CULTURAL_NIGHT)
+        |
+        v
+BackgroundChoice (immutable value: NONE / PRESET / CUSTOM, normalised path + display name)
+        ^                                  ^
+        |                                  |
+        |                                  +--> BackgroundSettings (load/store, custom import,
+        |                                                 CRC32 naming, listener list, session override)
+        |                                                            |
+        |                                                            v
+        |                                                Preferences node com/eventpulse/appearance
+        |                                                + data/backgrounds/custom-<crc32>.<ext>
+        |
+GifAnimation (frames, delays, loop timeline) <--- BackgroundLayer (extends AuroraPanel)
+        ^                                                 |
+        |                                                 v
+BackgroundGallery ---> BackgroundPickerDialog    MainFrame / StudentMainFrame header + backdrop
+        |             \--> BackgroundCard (embedded in SettingsPanel / StudentProfilePanel)
+
+FestivalIntro (glass-pane overlay, ~30 fps Java2D)
+        |-- uses 3 x GifAnimation scenes (BackgroundPreset)
+        |-- uses FestivalMusic (MIDI sequence + Gervill synthesizer)
+        +-- checks IntroPreferences + Motion.isReduced()
+LoginFrame.enterWorkspace -> FestivalIntro.maybeShow(workspace, celebrate)
+```
+
+### Sequence: sign-in with festival intro
+
+```text
+LoginFrame      AuthService      StudentMainFrame/     FestivalIntro        IntroPane          FestivalMusic     Toast/Confetti
+   |                |              MainFrame                 |                   |                    |                  |
+   |-- login ------>|                                          |                   |                    |                  |
+   |<-- student ---|                                          |                   |                    |                  |
+   |-- new workspace + setVisible(true) --------------------->|                   |                    |                  |
+   |-- maybeShow(workspace, celebrate) ----------------------->|                   |                    |                  |
+   |                |        (suppressed | disabled | Reduce motion) -> false     |                    |                  |
+   |                |                                          |-- install pane -->|                    |                  |
+   |                |                                          |                   |-- load 3 GIFs ---->|                  |
+   |                |                                          |                   |-- start(timer) --->|                  |
+   |                |                                          |                   |-- play if sound -->|-- MIDI sequence  |
+   |                |                                          |                   |                    |<- Gervill synth  |
+   |                |                                          |<-- click / Enter / Space / Esc / timer / M toggle       |
+   |                |                                          |                   |-- beginExit() ---->|                  |
+   |                |                                          |<-- restore bindings, stop music, clear glass pane        |
+   |<----------------------------------- onFinished -------------------------------------------------------- toast + burst
+```
+
+### Sequence: choosing or importing a background
+
+```text
+User         BackgroundGallery   BackgroundPickerDialog     BackgroundSettings          Preferences        BackgroundLayer / frames
+ |                  |                     |                       |                         |                      |
+ |-- click tile --->|                     |                       |                         |                      |
+ |                  |-- save(choice) -------------------------------------------------------->|-- store keys ------->|
+ |                  |                     |                       |-- notifyListeners() --->|                      |
+ |                  |                     |                       |                         |-- applyChoice() ---->|
+ |                  |                     |                       |                         |   reload GifAnimation|
+ |                  |                     |                       |                         |   applyHeaderChrome()|
+ |-- Choose image/GIF... ----------------->|                       |                         |                      |
+ |-- pick file --------------------------->|-- installCustom(path) ->| validate + copy to data/backgrounds/    |
+ |                  |                     |<- custom choice -------|                         |                      |
+ |                  |                     |-- save(choice) ------->|-- store + notify ----------------------------->|
+```
+
+### Preferences and data keys
+
+| Key / location | Values | Meaning |
+| --- | --- | --- |
+| `com/eventpulse/appearance` -> `background.mode` | `none`, `preset`, `custom` | Which kind of background is active. Unknown values fall back to the stored preset, then default Festival stage. |
+| `background.preset` | `festival-stage`, `campus-lights`, `cultural-night`, `none` | Selected preset id; tolerant lookup (`fromId`) also accepts enum-style names. |
+| `background.customFile` | file name only | Base name under `data/backgrounds/`; resolved with `Path.getFileName()` and a `startsWith(folder)` check so traversal is rejected. |
+| `background.customName` | original file name | Display label shown on the custom tile. |
+| `festivalIntro.enabled` | `true` / `false` | Whether the intro plays automatically after sign-in. |
+| `festivalIntro.sound` | `true` / `false` | Whether the synthesized soundtrack starts with the intro. |
+| `data/backgrounds/custom-<crc32>.<ext>` | GIF / PNG / JPG | Validated imported artwork (max 60 MB; `.jpeg` normalised to `.jpg`), deduplicated by CRC32 content hash. |
+
+### Constraints and safeguards
+
+- **No codec dependency:** the JDK has no MP4/H.264/WebM decoder, so the festival sequence is painted live with Java2D and the bundled scenes are original animated GIFs. User footage is accepted as GIF frames or a PNG/JPG still.
+- **GIF bounds:** `GifAnimation` caps decoding at 140 frames and 1440 px on the long edge, clamps delays to 20-2000 ms and treats zero delays as 100 ms. Static images decode as one still frame.
+- **Audio resilience:** `FestivalMusic.start()` returns `false` if the synthesizer or output device is unavailable; the intro proceeds silently.
+- **Accessibility:** Reduce motion freezes `BackgroundLayer` on frame 0, skips automatic intro playback after sign-in, and renders a still poster when the intro is replayed.
+- **Session override:** `BackgroundSettings.setSessionOverride(...)` lets `ScreenshotRunner` force a deterministic scene without modifying saved user preferences.

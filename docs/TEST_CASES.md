@@ -55,6 +55,12 @@ The suite is implemented in `test/com/eventpulse/TestRunner.java`. A non-zero ex
 | TC28 | Authorization matrix for students and foreign lookups | Automated | Pass |
 | TC29 | Student profile and password edit boundaries | Automated | Pass |
 | TC30 | Mixed persistence across reload and temp-file cleanup | Automated | Pass |
+| TC31 | Bundled backgrounds, presets and value objects decode and compare | Automated | Pass |
+| TC32 | Background preferences round-trip and custom path guards | Automated | Pass |
+| TC33 | Custom artwork import validation, hashing and dedupe | Automated | Pass |
+| TC34 | Animated GIF timing, delays, clamping and frame/size caps | Automated | Pass |
+| TC35 | Festival soundtrack MIDI composition and safe lifecycle | Automated | Pass |
+| TC36 | Reduce motion, intro switches, listeners and session override | Automated | Pass |
 
 ---
 
@@ -523,17 +529,117 @@ The suite is implemented in `test/com/eventpulse/TestRunner.java`. A non-zero ex
 
 ---
 
+## TC31 - Bundled backgrounds, presets and value objects
+
+**Preconditions:** the three bundled files in `assets/backgrounds/` are available on the working directory/classpath; a temporary folder is used for decoded previews.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Enumerate `BackgroundPreset.values()` and resolve ids with `fromId(...)` | Four presets (None + three scenes) with unique ids and non-blank labels/descriptions; `NONE.assetPath()` is null; stored ids, enum-style names and surrounding whitespace resolve; null, blank and unknown ids fall back to `NONE` |
+| 2 | Compare `BackgroundChoice` values | `preset(null)` and `preset(NONE)` equal `none()`; none is labelled as the Aurora backdrop; preset and custom choices have value equality and matching `hashCode`; custom paths are stored absolute/normalised; blank custom names fall back to the file name; `isGif()` is true only for `.gif` artwork |
+| 3 | Decode every bundled preset with `GifAnimation.load(choice)` | 20 frames, 800x450, animated, total duration 2400 ms, every frame delay 120 ms; `frameIndexAt` returns 0 at 0 and 119 ms, 1 at 120 ms, 19 at 2399 ms, and wraps to 0 at 2400 and 2519 ms; `frameAt(120)` is frame 1; frame 0 writes to a PNG |
+| 4 | Load `none()`, a null path and a missing file | Each raises `IOException` cleanly |
+| 5 | Decode a 60x30 static PNG | One frame, not animated, duration 0 ms, delay array `{0}`, `frameIndexAt(anything)` returns 0, dimensions preserved |
+
+**Actual:** all checks passed.
+
+---
+
+## TC32 - Background persistence and path guards
+
+**Preconditions:** a temporary data folder, a 40x24 PNG source, and an isolated Preferences node `com/eventpulse/test-bg-<hex>` that is removed in `finally`; the in-memory fallback is reset afterwards.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Install the PNG, `store` it, then `load` | Loaded choice equals the installed custom choice, original display name is preserved and `lastCustom` returns the same artwork |
+| 2 | Store the Campus lights preset and reload | Preset round-trips; `lastCustom` still returns the custom artwork |
+| 3 | Store `none()` and reload | None round-trips; `lastCustom` still returns the custom artwork |
+| 4 | Store `null` and reload | Default festival stage is persisted and returned |
+| 5 | Write an unknown mode, then an unknown preset id | Unknown mode falls back to the stored preset; unknown preset id falls back to `none()` |
+| 6 | Delete the copied custom file, then reload | Selection resolves to `none()` and `lastCustom` returns null |
+| 7 | Write `..\escape.png`, `../escape.png` and blank custom file names | All resolve to `none()`; an image placed in the data root is never picked up via traversal |
+| 8 | Call `load(null, dataDir)` | Returns the non-null in-memory fallback without throwing |
+
+**Actual:** all checks passed.
+
+---
+
+## TC33 - Custom artwork import
+
+**Preconditions:** an empty temporary `data/backgrounds/` directory.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Import `My Poster.PNG` (64x36) | Stored as `data/backgrounds/custom-<hash>.png`; bytes equal the source; display name stays `My Poster.PNG`; custom, not GIF; only one file exists and no `.tmp` remains |
+| 2 | Re-import the same PNG, then install the already-stored file itself | Both return an equal choice; the folder still contains exactly one file |
+| 3 | Import a JPEG named `photo.jpeg` | Stored with a `.jpg` extension; display name stays `photo.jpeg`; copied bytes match; not flagged as GIF |
+| 4 | Import a 2-frame animated GIF | Stored as `.gif`, flagged as GIF, and still decodes to 2 frames totalling 240 ms |
+| 5 | Try `.txt`, empty `.png`, text disguised as `.png`, truncated `fake.gif`, a missing file and a null source | Every attempt raises `IllegalArgumentException` with a friendly message; the folder still holds exactly the three accepted files and no temp files |
+
+**Actual:** all checks passed.
+
+---
+
+## TC34 - GIF timing, clamping and caps
+
+**Preconditions:** small test GIFs/PNGs generated in the temp folder with the JDK's `ImageIO` writer; no UI or audio device is needed.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Decode a 48x27 GIF with three frames and delays 10/20/5 centiseconds | Three animated frames, 350 ms total, delays `{100, 200, 50}`; mutating the returned delay array does not alter the animation |
+| 2 | Probe `frameIndexAt` across boundaries | Negative time returns 0; 0-99 ms -> frame 0; 100-299 -> frame 1; 300-349 -> frame 2; 350-449 -> frame 0; very large elapsed times wrap with modulo; `frameAt(250)` is frame 1; frame centres are dominated by red, green and blue respectively |
+| 3 | Decode GIFs with zero delays and with delays 1/300 centiseconds | Zero delays become `{100, 100}` (200 ms); extreme delays clamp to `{20, 2000}` (2020 ms) |
+| 4 | Decode a one-frame GIF | Treated like a static image: one frame, not animated, duration 0 ms, delay `{0}` |
+| 5 | Decode a 150-frame tiny GIF | Frame count capped at `GifAnimation.MAX_FRAMES` (140) and duration equals the retained frames (14,000 ms) |
+| 6 | Decode a 2000x1000 PNG and a 500x1600 PNG | Scaled to 1440x720 and 450x1440 - the long edge is capped at `MAX_SIDE` 1440 px |
+
+**Actual:** all checks passed.
+
+---
+
+## TC35 - Festival soundtrack composition
+
+**Preconditions:** none; the test inspects MIDI sequence data and never opens an audio device or calls `start()`.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Call `FestivalMusic.compose()` | PPQ sequence at 480 ticks/quarter; 6 tracks (conductor + 5 instruments) matching `trackCount()`; `BPM` is 126 and `TOTAL_TICKS` is 15,360 (8 bars of 4/4) |
+| 2 | Inspect every MIDI event on every track | Tracks are non-empty and tick-ordered; all events sit within 0..15,360; data bytes are 0..127; each track ends with an End-of-Track meta event at tick 15,360 |
+| 3 | Inspect conductor track and channel usage | Exactly one tempo meta event (~476,190 us per quarter for 126 BPM), a 4/4 time signature, four Program Change events, notes on channels 0/1/2/3/9, more than 400 note-ons, and note-off count equals note-on count |
+| 4 | Recompose and compare | Same track layout and identical `noteOnCount()`, confirming deterministic composition |
+| 5 | Exercise lifecycle helpers | A fresh `FestivalMusic` is not playing and `stop()` is a safe no-op; `FestivalIntro.isShowing(null)` is false; `skip(null)` and `setMusicSuppressed(...)` are safe without a frame |
+
+**Actual:** all checks passed.
+
+---
+
+## TC36 - Motion, intro switches, listeners and override
+
+**Preconditions:** original values of `Motion.isReduced()`, `IntroPreferences.isEnabled()`, `IntroPreferences.isSoundEnabled()` and `FestivalIntro.isSuppressed()` are saved and restored in `finally`.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Register a motion listener, toggle `Motion.setReduced(...)`, restore, remove the listener and toggle again | Listener receives each new value; after removal it is not called; original preference is restored; `Motion.stagger(2, 50)` returns 0 when reduced, 100 when not |
+| 2 | Call easing and interpolation helpers with 0, 1 and out-of-range inputs | `easeOutCubic`, `easeInOut` and `lerp` clamp to their valid ranges; `easeInOut(0.5)` is 0.5 |
+| 3 | Toggle both `IntroPreferences` switches and inspect the appearance preference node | Getters flip immediately; `festivalIntro.enabled` and `festivalIntro.sound` are written; restoring the switches writes back the originals |
+| 4 | Toggle `FestivalIntro.setSuppressed(...)` and restore | Flag flips and restores |
+| 5 | Add a counting and a deliberately throwing background listener, then call `setSessionOverride(...)`, `setSessionOverride(null)` and `clearSessionOverride()` | Counting listener runs on each change; the throwing listener is caught and does not block it; `current()` reflects each override and is never null afterwards; removing listeners stops callbacks; `defaultChoice()` is Festival stage; `MAX_CUSTOM_BYTES` is 60 MB |
+
+**Actual:** all checks passed.
+
+---
+
 ## Manual UI checklist
 
 These checks are quick to perform after `run.bat`:
 
 | # | Check | Expected |
 | --- | --- | --- |
-| M1 | Open the login screen | Split view with the animated hero; no demo credentials are visible. |
+| M1 | Open the login screen | Full-window animated hero with a frosted glass sign-in card; no demo credentials are visible. |
 | M2 | Log in as `admin` with a wrong password | Red inline message, password cleared, focus returns to the password field. |
 | M3 | Toggle show/hide password | The text is revealed and hidden without losing the value. |
 | M4 | Switch to the Student tab and back | Branding and fields update; the remembered login name is per portal. |
-| M5 | Administrator sidebar | Dashboard, Events, Register Student, Participants, Attendance, Reports, Settings and Log out all load. |
+| M5 | Administrator sidebar | Dashboard, Calendar, Events, Register Student, Participants, Attendance, Reports, Settings and Log out all load. |
 | M6 | Create an event | Success message with the new `EVT-###`; status chips and row update. |
 | M7 | Select an event | Form fills; Add is disabled; Update / Cancel / Delete become enabled. |
 | M8 | Register a student twice | Second attempt is blocked and no extra row is created. |
@@ -551,6 +657,13 @@ These checks are quick to perform after `run.bat`:
 | M20 | Log out of either portal | Confirmation dialog; the login frame returns; data is unchanged. |
 | M21 | Restart the app | All changes persist; demo data is not duplicated. |
 | M22 | Optional MySQL backend | Run `setup-db.bat`, enter the root password, restart. The sidebar footer shows `Storage: MySQL`, and both portals reload the seeded data from the database. |
+| M23 | Sign in as admin or student with intro enabled | The cinematic festival intro overlay plays across the window with kinetic titles, ribbons and motes, and original music if an audio device is available; the welcome toast and confetti wait until it finishes. |
+| M24 | Skip the intro | Clicking anywhere, pressing `Enter`/`Space`/`Esc`, or waiting about 12 seconds enters the workspace; the `M` key or music pill toggles sound. |
+| M25 | Workspace background | The Festival stage GIF animates behind cards by default, and header chips switch to glass styling. Use the **Background** chip or Settings/My Profile to pick None, Campus lights or Cultural night - each applies instantly and survives a restart. |
+| M26 | Import custom artwork | Choose a `.gif`, `.png` or `.jpg`; it is copied to `data/backgrounds/custom-<hash>.<ext>`, applied immediately and offered as a Custom artwork tile. Re-picking the same file reuses the copy; a `.txt` or corrupt file shows a warning and leaves the current background unchanged. |
+| M27 | Intro and music switches | In Settings or My Profile, uncheck/check **Play festival intro after sign-in** and **Festival intro music**; the next sign-in respects both and the choices remain after restart. |
+| M28 | Replay intro from the palette | `Ctrl+K` -> **Replay festival intro** plays the overlay over the current workspace without signing in again. |
+| M29 | Reduce motion and missing audio | With **Settings -> Reduce motion** on, the background GIF freezes on its first frame and sign-in skips intro autoplay; manual replay shows a still poster. With audio disabled/unavailable, the intro still plays silently without errors. |
 
 ---
 
@@ -560,7 +673,9 @@ These checks are quick to perform after `run.bat`:
 test.bat
 ```
 
-The suite creates isolated temporary folders and seeds only what each case needs, so it never reads or changes the real `data/` folder or a MySQL database. Expected output: `Result: 30 passed, 0 failed`. The scripts automatically locate JDK 17 or newer, even when an older `java` appears first on `PATH`.
+The suite creates isolated temporary folders and seeds only what each case needs, so it never reads or changes the real `data/` folder or a MySQL database. Expected output: `Result: 36 passed, 0 failed`. The scripts automatically locate JDK 17 or newer, even when an older `java` appears first on `PATH`.
+
+The festival cases (TC31-TC36) need no display and no audio device: MIDI is validated as pure sequence data, custom-art tests use their own throw-away Preferences node, and the intro switches on the real `com/eventpulse/appearance` node are saved and restored in a `finally` block. `ScreenshotRunner` additionally rendered the login frames, intro overlay, picker dialog, Settings/Profile galleries and custom-art showcase into `docs/screenshots/` from a temporary data directory.
 
 ### MySQL backend verification
 
@@ -590,3 +705,5 @@ No open defects. Resolved during development:
 | D3 | Registration would fail for a completed event used by attendance tests | Tests register first, then update the event to COMPLETED, matching real usage. |
 | D4 | Demo student login failed after the screenshot helper switched to a temp data folder | `AppContext` now exposes its data directory and `SeedData` resolves the `.seeded` marker from it, so temp contexts seed their own demo student. |
 | D5 | Attendance saved on every click, with no chance to review | The panel now stages a draft, shows Pending values, and commits only after a confirmed save. |
+| D6 | Embedded background gallery in Settings and My Profile clipped its right-hand tiles and hint text on narrow windows | Added `Ui.scrollableColumn()` (a `Scrollable` column that tracks the viewport width) for both right columns and sized the embedded gallery to fit three tiles per row; verified with fresh screenshots. |
+| D7 | Festival intro corner orb overlapped the top-left `FESTIVAL INTRO` tag and the tag position drifted with generated chrome width | Simplified the compact orb (no orbit ring) and positioned the tracked tag from `trackedWidth` so it sits cleanly beside the brand; verified in `03a-festival-intro.png`. |

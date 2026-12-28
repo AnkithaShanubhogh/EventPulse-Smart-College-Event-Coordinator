@@ -35,8 +35,13 @@ public class AuroraPanel extends JPanel {
         drift = new Timer(70, e -> tick());
     }
 
+    /** Subclasses can pause the aurora drift when they paint their own artwork. */
+    protected boolean driftEnabled() {
+        return true;
+    }
+
     private void tick() {
-        if (!isShowing() || Motion.isReduced()) {
+        if (!driftEnabled() || !isShowing() || Motion.isReduced()) {
             return;
         }
         phase += 0.018;

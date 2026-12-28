@@ -3,6 +3,8 @@ package com.eventpulse.ui.component;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 /**
@@ -17,6 +19,18 @@ public final class AssetLoader {
     }
 
     public static BufferedImage load(String path) {
+        try (InputStream in = open(path)) {
+            return in == null ? null : ImageIO.read(in);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Opens a bundled asset stream, checking the classpath (including the jar)
+     * first and then the working-directory candidates. The caller closes it.
+     */
+    public static InputStream open(String path) {
         if (path == null || path.isBlank()) {
             return null;
         }
@@ -26,26 +40,16 @@ public final class AssetLoader {
         }
         String resource = clean.startsWith("/") ? clean : "/" + clean;
 
-        try (InputStream in = AssetLoader.class.getResourceAsStream(resource)) {
-            if (in != null) {
-                BufferedImage image = ImageIO.read(in);
-                if (image != null) {
-                    return image;
-                }
-            }
-        } catch (Exception ignored) {
-            // Fall through to the filesystem candidates.
+        InputStream resourceStream = AssetLoader.class.getResourceAsStream(resource);
+        if (resourceStream != null) {
+            return resourceStream;
         }
-
         for (File candidate : candidates(clean)) {
             try {
                 if (candidate.isFile()) {
-                    BufferedImage image = ImageIO.read(candidate);
-                    if (image != null) {
-                        return image;
-                    }
+                    return new FileInputStream(candidate);
                 }
-            } catch (Exception ignored) {
+            } catch (IOException ignored) {
                 // Keep trying the next candidate.
             }
         }

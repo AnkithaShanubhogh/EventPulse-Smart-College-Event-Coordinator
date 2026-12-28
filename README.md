@@ -5,7 +5,7 @@ EventPulse is a premium desktop application for college event administration, wr
 - an **Administrator portal** for running the whole event programme;
 - a **Student portal** where students sign up, discover events, reserve their own seat, review participation and manage their profile.
 
-The interface uses a midnight-navy / electric-violet / neon-cyan identity with gradient panels, rounded cards, soft shadows, animated charts and a living, artwork-driven login hero. It ships with two interchangeable storage backends: **CSV files** (default, zero setup) and **MySQL 8** (optional, enabled by a config file). The same services and screens run on either backend.
+The interface uses a midnight-navy / electric-violet / neon-cyan identity with gradient panels, rounded cards, soft shadows, animated charts and a living, artwork-driven login hero. After sign-in, a cinematic pure-Java festival experience adds three original animated school-event backgrounds, a glass-pane intro overlay and a live-synthesised MIDI soundtrack - no browser, no video codec and no bundled third-party media. It ships with two interchangeable storage backends: **CSV files** (default, zero setup) and **MySQL 8** (optional, enabled by a config file). The same services and screens run on either backend.
 
 **Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) - a self-contained desktop build with a bundled Java 17 runtime. Extract it and run `Start EventPulse.bat`; no Java installation is needed.
 
@@ -28,20 +28,24 @@ The interface uses a midnight-navy / electric-violet / neon-cyan identity with g
 | **Attendance** | Per-event roster with staged Present / Absent selections, live chips and one confirmed save. |
 | **Reports** | Dashboard totals, event-wise summaries, participation bar chart, attendance donut, scope filters and CSV export. |
 | **Admin dashboard** | Totals for events, registrations, seats and attendance; upcoming events; recent registrations; 7-day activity chart; attendance analytics; quick actions and an activity timeline. |
-| **Settings** | Change the administrator password, switch appearance, turn on **Reduce motion**, review the storage backend and the security model. |
+| **Settings** | Change the administrator password, switch appearance, pick the workspace background and intro options, turn on **Reduce motion**, review the storage backend and the security model. |
 | **Light, Dark and System** | A three-way appearance switcher in the login hero, both workspace headers and Settings. System mode follows the desktop light/dark preference, re-checks when the window regains focus and remembers the choice on this computer. |
-| **Feels alive** | Slide-in toasts, confetti on confirmed actions, count-up dashboard numbers, springy buttons with click ripples, countdown chips, segmented seat heatmaps, a cursor-tracking glass sheen on event cards, a soft page fade, a drifting aurora-lit workspace and a `Ctrl+K` command palette for instant navigation. |
+| **Feels alive** | Slide-in toasts, confetti on confirmed actions, count-up dashboard numbers, springy buttons with click ripples, countdown chips, segmented seat heatmaps, a cursor-tracking glass sheen on event cards, a soft page fade, a living festival backdrop and a `Ctrl+K` command palette for instant navigation. |
 | **Living login hero** | `assets/login-hero.png` fills the whole window as a full-bleed cinematic shot, with the form on a frosted glass card so the art keeps showing through. Twinkling bokeh, drifting violet/cyan glows, a passing light sweep, a breathing push-in, cursor parallax and a sparkle burst on click keep it alive. `make-gif.bat` exports a seamless 960x540, 45-frame loop to `assets/login-hero.gif` with the JDK's built-in GIF writer. |
-| **Calm mode** | **Settings -> Reduce motion** turns off confetti, page fades, hero drift and count-ups for accessibility or slower machines. The choice is remembered. |
+| **Festival backgrounds** | Three original procedural scenes - **Festival stage**, **Campus lights** and **Cultural night** - loop as seamless 800x450 animated GIFs behind the workspace, with a glass header treatment. Pick **None** for the live aurora, or import your own GIF, PNG or JPG; it is validated, copied into `data/backgrounds/` under a content-hash name and remembered on this computer. |
+| **Cinematic festival intro** | A 3-scene Java2D montage plays on the frame's glass pane after sign-in: film letterboxing, kinetic typography, stage beams, flowing ribbons, confetti motes and a pulsing **TAP TO ENTER** ring. Click or press `Enter`/`Space`/`Esc` to skip; it auto-enters after about 12 seconds. Toggle it or its music in Settings/My Profile, or replay it from `Ctrl+K`. |
+| **Original live soundtrack** | `FestivalMusic` composes an 8-bar, 126 BPM anthem in A minor (Am-F-C-G) as MIDI data and plays it through the JDK's built-in synthesizer: saw lead, warm pad, square arpeggio, synth bass and a four-on-the-floor drum groove. No audio files are shipped; if no audio device is available the intro simply stays silent. |
+| **Calm mode** | **Settings -> Reduce motion** turns off confetti, page fades, hero drift, count-ups and background GIF motion, and skips the intro autoplay for accessibility or slower machines. Replaying the intro in calm mode shows a still poster. The choice is remembered. |
 
 Other details:
 
 - **Two storage backends**: CSV by default; optional MySQL 8 via `db.properties`, with the same repository interfaces and automatic schema creation.
 - **Modern design system**: centralised `Theme`, reusable `GlowButton`, `CardPanel`, `StatCard`, `Chip`, `EventCard`, `ThemeSwitcher`, `ToastHost`, `Confetti`, `CommandPalette`, `PageFade`, `AuroraPanel`, `LoginHeroPanel`, `CertificateExporter`, `Motion`, `AssetLoader`, `ActivityChart`, `DonutChart` and `BarChart`.
+- **Pure-Java festival media stack**: `BackgroundPreset`, `BackgroundChoice`, `GifAnimation`, `BackgroundSettings`, `BackgroundLayer`, `BackgroundGallery`, `BackgroundPickerDialog`, `BackgroundCard`, `FestivalIntro`, `FestivalMusic` and `IntroPreferences`, with `tools/BackgroundGifGenerator` producing the bundled scenes from code.
 - **Theme-aware from day one**: every colour is a semantic token (`BACKGROUND`, `CARD`, `TEXT`, `BORDER`, `ACCENT`...), so custom-painted cards, chips and charts switch cleanly between light and dark.
 - **Safe storage**: RFC 4180 CSV quoting and atomic temp-file writes, so a crash cannot leave half-written data.
 - **Readable IDs**: `EVT-001`, `STU-001`, `REG-001`, `ATT-001`, `ADM-001`.
-- **Tested**: 30 automated test cases (`test.bat`) with zero external test libraries, including OOP concept checks, boundary and invalid inputs, role authorization, student self-service and persistence coverage.
+- **Tested**: 36 automated test cases (`test.bat`) with zero external test libraries, including OOP concept checks, boundary and invalid inputs, role authorization, student self-service, persistence coverage, GIF decoding/import validation and MIDI composition checks.
 - **VS Code ready**: `.vscode` launch configurations, tasks and Java project settings are included.
 
 ---
@@ -72,12 +76,13 @@ Other details:
 ### Option B - Batch scripts (Windows)
 
 ```bat
-build.bat     :: locates JDK 17+, compiles src + test into bin\ and copies assets\
-run.bat       :: builds, then starts the desktop application
-test.bat      :: builds, then runs the 30 automated test cases
-setup-db.bat  :: builds, then runs the optional MySQL setup helper
-make-gif.bat  :: builds, then exports assets\login-hero.gif from the hero art
-package.bat   :: builds a portable, self-contained release for Windows
+build.bat           :: locates JDK 17+, compiles src + test into bin\ and copies assets\
+run.bat             :: builds, then starts the desktop application
+test.bat            :: builds, then runs the 36 automated test cases
+setup-db.bat        :: builds, then runs the optional MySQL setup helper
+make-gif.bat        :: builds, then exports assets\login-hero.gif from the hero art
+make-backgrounds.bat :: builds, then regenerates the three animated GIFs in assets\backgrounds\
+package.bat         :: builds a portable, self-contained release for Windows
 ```
 
 > The scripts share `tools\locate-jdk.bat` and `tools\find-jdk.ps1`, which pick the newest installed JDK 17 or newer. Set `JAVA_HOME` or `EVENTPULSE_JDK_HOME` to force a specific JDK.
@@ -107,7 +112,7 @@ EventPulse is a desktop Java Swing application, so it is distributed as a **port
 package.bat
 ```
 
-This compiles the app and writes `dist\EventPulse-1.0.0-windows-x64.zip` (about 30 MB). The ZIP contains:
+This compiles the app and writes `dist\EventPulse-1.0.0-windows-x64.zip` (about 42 MB, including the bundled runtime and animated event scenes). The ZIP contains:
 
 - `Start EventPulse.bat` - the normal way to launch the app
 - `Create Desktop Shortcut.bat` - optional desktop icon
@@ -144,7 +149,7 @@ The workflow at `.github/workflows/release.yml` builds and tests on `windows-lat
 
 Share the Release page link; anyone can download the ZIP, extract it anywhere and run `Start EventPulse.bat`.
 
-> The workflow runs `build.bat`, the 30-test suite and `package.bat`, so a release can only be published if everything passes.
+> The workflow runs `build.bat`, the 36-test suite and `package.bat`, so a release can only be published if everything passes.
 
 ---
 
@@ -206,6 +211,10 @@ or **Storage: MySQL**, so it is obvious which backend is in use.
 | --- | --- |
 | ![Admin login](docs/screenshots/01-login-admin.png) | ![Dashboard](docs/screenshots/03-dashboard.png) |
 
+| Festival intro after sign-in | Custom artwork background |
+| --- | --- |
+| ![Festival intro](docs/screenshots/03a-festival-intro.png) | ![Custom background](docs/screenshots/03c-admin-custom-background.png) |
+
 | Calendar | Events |
 | --- | --- |
 | ![Calendar](docs/screenshots/03b-admin-calendar.png) | ![Events](docs/screenshots/04-events.png) |
@@ -218,10 +227,9 @@ or **Storage: MySQL**, so it is obvious which backend is in use.
 | --- | --- |
 | ![Attendance](docs/screenshots/07-attendance.png) | ![Reports](docs/screenshots/08-reports.png) |
 
-| Settings | |
+| Background picker | Settings |
 | --- | --- |
-| --- | --- |
-| ![Settings](docs/screenshots/09-settings.png) | |
+| ![Background picker](docs/screenshots/09b-background-picker.png) | ![Settings](docs/screenshots/09-settings.png) |
 
 ### Student portal
 
@@ -237,9 +245,9 @@ or **Storage: MySQL**, so it is obvious which backend is in use.
 | --- | --- |
 | ![My registrations](docs/screenshots/12-student-registrations.png) | ![My attendance](docs/screenshots/13-student-attendance.png) |
 
-| My profile | |
+| My profile | Custom artwork in the student portal |
 | --- | --- |
-| ![My profile](docs/screenshots/14-student-profile.png) | |
+| ![My profile](docs/screenshots/14-student-profile.png) | ![Student custom background](docs/screenshots/10c-student-custom-background.png) |
 
 ---
 
@@ -293,8 +301,10 @@ EVENT PULSE-SMART COLLEGE EVENT COORDINATOR/
 │   │   ├── dto/                     EventInput, StudentInput, StudentSignup, ParticipantRow,
 │   │   │                            DashboardStats, StudentOverview, TimelineEntry...
 │   │   └── ReportExporter.java      CSV export
-│   ├── util/                        CsvUtil, PasswordUtil, Validation, DateUtil, IdGenerator
+│   ├── util/                        CsvUtil, PasswordUtil, Validation, DateUtil, IdGenerator,
+│   │                                PreferenceSupport
 │   ├── exception/                   Checked + unchecked domain exceptions
+│   ├── tools/                       BackgroundGifGenerator (procedural event-scene GIFs)
 │   └── ui/                          Swing screens
 │       ├── Theme.java, Ui.java      Palette, typography and widget factory
 │       ├── LoginFrame.java          Full-window artwork login + glass form card
@@ -305,18 +315,23 @@ EVENT PULSE-SMART COLLEGE EVENT COORDINATOR/
 │       │                            ThemeSwitcher, ToastHost, Confetti, CommandPalette, PageFade,
 │       │                            CertificateExporter, LoginHeroPanel, Motion, AssetLoader,
 │       │                            ActivityChart, DonutChart, BarChart,
-│       │                            MessageLabel, SimpleTableModel, StatusRenderer, WrapLayout
+│       │                            MessageLabel, SimpleTableModel, StatusRenderer, WrapLayout,
+│       │                            BackgroundPreset, BackgroundChoice, GifAnimation,
+│       │                            BackgroundSettings, BackgroundLayer, BackgroundGallery,
+│       │                            BackgroundPickerDialog, BackgroundCard, FestivalIntro,
+│       │                            FestivalMusic, IntroPreferences
 │       └── panel/                   Admin panels + StudentDashboardPanel, ExploreEventsPanel,
 │                                    EventCalendarPanel, MyRegistrationsPanel, MyAttendancePanel,
 │                                    StudentProfilePanel, SettingsPanel
 ├── test/com/eventpulse/TestRunner.java
 ├── lib/flatlaf-3.8.jar
 ├── lib/mysql-connector-j-8.4.0.jar
-├── data/                            Created at runtime for CSV mode
+├── data/                            Created at runtime for CSV mode (+ data/backgrounds/ custom art)
 ├── db.properties.example            MySQL settings template
 ├── docs/                            Test cases, UML, developer handoff and screenshots
 ├── assets/                          Login hero artwork + exported GIF
-├── build.bat / run.bat / test.bat / make-gif.bat
+│   └── backgrounds/                 Three generated animated event scenes (800x450, 20 frames)
+├── build.bat / run.bat / test.bat / make-gif.bat / make-backgrounds.bat
 ├── package.bat                      Portable Windows release (jlink runtime + ZIP)
 ├── tools/                           JDK 17 locator, icon and shortcut helper scripts
 ├── .github/workflows/release.yml    Builds and publishes GitHub Releases
@@ -333,6 +348,7 @@ EVENT PULSE-SMART COLLEGE EVENT COORDINATOR/
 | `data/registrations.csv` | `registration_id, student_id, event_id, registration_date, status` |
 | `data/attendance.csv` | `attendance_id, registration_id, status, marked_date` |
 | `data/admin.properties` | PBKDF2 hash, salt and iteration count per administrator |
+| `data/backgrounds/` | Custom GIF/PNG/JPG backgrounds copied on import, named `custom-<crc32>.<ext>` |
 | `data/.seeded` | Marker so demo data is only inserted once |
 
 Older six-column `students.csv` files still load; the missing credential columns are treated as "no portal password yet", and the student can claim the record at signup.
@@ -439,12 +455,18 @@ Expected output:
 [PASS] TC28 - Students are denied every administrator operation and foreign lookups
 [PASS] TC29 - Student profile and password edits enforce boundaries and persistence
 [PASS] TC30 - Mixed operations persist across reload and leave no temporary files
+[PASS] TC31 - Bundled backgrounds, presets and value objects decode and compare correctly
+[PASS] TC32 - Background preferences round-trip and custom paths are guarded
+[PASS] TC33 - Custom artwork import validates, copies, deduplicates and rejects bad files
+[PASS] TC34 - Animated GIF decoder reads delays, loops, clamps and caps frames
+[PASS] TC35 - Festival soundtrack composes a valid 8-bar MIDI score in pure data
+[PASS] TC36 - Motion, intro switches, listeners and session override stay safe
 
 -----------------------------------------------
-Result: 30 passed, 0 failed
+Result: 36 passed, 0 failed
 ```
 
-Each test runs in its own temporary directory and cleans up afterwards, so `test.bat` never touches `data/`. Full steps, data and expected results are in [`docs/TEST_CASES.md`](docs/TEST_CASES.md).
+Each test runs in its own temporary directory and cleans up afterwards, so `test.bat` never touches `data/`. The background/intro cases also run without a display or audio device: MIDI composition is checked as pure data, custom-art tests use an isolated temporary `Preferences` node, and the two real intro switches are restored in a `finally` block. Full steps, data and expected results are in [`docs/TEST_CASES.md`](docs/TEST_CASES.md).
 
 ---
 
@@ -478,9 +500,14 @@ More diagrams and the class responsibilities are in [`docs/UML.md`](docs/UML.md)
 | Slate grey | `#8491A5` |
 
 - **LoginHeroPanel** fills the whole login window with the artwork - a full-bleed cinematic shot with aurora glows, twinkling bokeh, a diagonal light sweep, a breathing push-in and a left/bottom scrim so the copy stays readable. The form floats above it on a translucent `RoundedPanel` glass card. It also supports a framed-poster mode for narrow non-full-bleed hosts. The artwork is never stretched, and the 16:9 frame keeps cropping to a minimum.
-- **Motion** stores the Reduce-motion preference and provides easing helpers; `GlowButton`, `NavButton`, `StatCard`, `EventCard`, `PageFade`, `AuroraPanel`, `ToastHost`, `Confetti` and the login hero all honour it.
+- **Motion** stores the Reduce-motion preference and provides easing helpers; `GlowButton`, `NavButton`, `StatCard`, `EventCard`, `PageFade`, `AuroraPanel`, `BackgroundLayer`, `ToastHost`, `Confetti`, `FestivalIntro` and the login hero all honour it.
 - **AssetLoader / GifHeroGenerator** load bundled art from the classpath or `assets/`, and export the hero loop to a real animated GIF with `javax.imageio` - no ffmpeg, Pillow or extra jars.
-- **AuroraPanel** paints the workspace backdrop: two soft violet/cyan glows and a faint grid that sit behind translucent cards, with an almost-imperceptible drift.
+- **BackgroundLayer** sits behind every workspace card. It paints the selected animated GIF or custom still full-bleed with a cinematic scrim, switches to a glass header treatment while artwork is active, repaints only when the GIF frame changes, pauses when hidden or when Reduce motion is on (showing frame 0), and falls back to the live **AuroraPanel** when no artwork is selected or loading fails.
+- **GifAnimation / BackgroundSettings** decode animated GIFs in pure Java - per-frame delays, wrap-around timeline, zero-delay default, 20-2000 ms clamping and frame/dimension caps - and copy validated custom art into `data/backgrounds/` with a CRC32 content-hash name. A missing or corrupt file safely falls back to the aurora instead of crashing the workspace.
+- **BackgroundGallery / BackgroundPickerDialog / BackgroundCard** provide the same tile gallery in admin Settings, the student profile and the modal picker opened by the header **Background** chip; the card also holds the intro and music switches.
+- **FestivalIntro** is a blocking glass-pane overlay drawn live at ~30 fps with Java2D: three bundled scenes with crossfades, letterbox bars, kinetic titles, light ribbons, floating motes, a pulsing enter ring, music/skip pills and an exit flash. It saves and restores any key bindings it installs, disables itself when Reduce motion is on, and hands control back to the workspace before the welcome toast and confetti fire.
+- **FestivalMusic** builds a 6-track MIDI `Sequence` (conductor + lead, pad, bass, arpeggio and drums) entirely in code and plays it with the JDK's Gervill synthesizer; `start()` returns `false` cleanly if no audio device exists.
+- **BackgroundGifGenerator** (in `src/com/eventpulse/tools/`) procedurally paints and writes the three original bundled scenes with Java2D and `javax.imageio`; `make-backgrounds.bat` regenerates `assets/backgrounds/*.gif` and copies them into `bin/`.
 - **PageFade** wraps the page layout in a `JLayer` and washes the new page in over 200 ms, without touching the glass pane used by confetti.
 - **EventCalendarPanel** builds a six-week month grid with colour-coded event chips, today highlighting and a selected-day detail strip.
 - **CertificateExporter** renders a print-quality PNG certificate with Java2D, using a fixed cream/violet/gold palette so it looks identical on every machine.
@@ -490,18 +517,54 @@ More diagrams and the class responsibilities are in [`docs/UML.md`](docs/UML.md)
 - **Theme** resolves Light, Dark or the operating-system preference, re-installs FlatLaf and UIManager tokens, and rebuilds the active window so painted components pick up the new palette.
 - Layouts use `BorderLayout`, `GridLayout`, `BoxLayout`, `FlowLayout` and `WrapLayout` so screens adapt as the window is resized.
 
+### Festival backgrounds, intro and soundtrack
+
+**Built-in workspace backgrounds**
+
+| Choice | What is shown |
+| --- | --- |
+| **Festival stage** (default) | Concert truss and LED wall ("CAMPUS FEST"), sweeping stage beams, speakers, a cheering crowd silhouette and drifting confetti. |
+| **Campus lights** | Dusk plaza with a Ferris wheel, striped CHAI / SNACKS / GAMES stalls, festoon lights, bunting and students walking below. |
+| **Cultural night** | Sky lanterns, hanging paper lanterns, marigold garlands, classical dancers, a glowing rangoli with diyas and a seated audience. |
+| **None** | The live EventPulse aurora backdrop (violet/cyan glows and faint grid over navy). |
+
+Each bundled scene is an original 800x450, 20-frame seamless GIF generated in code by `BackgroundGifGenerator` (2.4 s loop, 120 ms per frame) - no stock footage or third-party artwork is bundled.
+
+**Custom artwork rules**
+
+- Choose **Background** in either workspace header, or open **Settings -> Workspace background** (admin) / **My Profile -> Workspace background** (student). The gallery is also available from the command palette.
+- **Choose image/GIF...** accepts `.gif`, `.png`, `.jpg` and `.jpeg` files up to 60 MB.
+- A file is validated as a readable image before it is accepted; unsupported extensions, empty files, corrupt images and unreadable files show a warning and never change the current background.
+- Accepted files are copied to `data/backgrounds/custom-<crc32>.<ext>` (`.jpeg` is stored as `.jpg`), so the original file can be moved or deleted afterwards. Re-importing identical content reuses the same file. The last custom artwork stays available as a gallery tile even after switching to a preset or None.
+- Animated GIFs loop using their own frame delays (zero delays default to 100 ms; delays clamp to 20-2000 ms; very large GIFs cap at 140 frames and 1440 px on the long edge). Static PNG/JPG files render as a single frame.
+- If a stored custom file is later deleted or corrupted, the workspace falls back to the aurora; stale path traversal values are rejected.
+- To use your own festival footage, export a few seconds as an animated GIF (or a frame as PNG/JPG) and import it with **Choose image/GIF...** - pure JDK 17 has no built-in MP4/H.264/WebM decoder.
+
+**Intro and music behaviour**
+
+| Action | How |
+| --- | --- |
+| Play / skip the intro | Plays after admin or student sign-in; click anywhere or press `Enter`, `Space` or `Esc` to enter immediately. It also auto-enters after about 12 seconds. |
+| Toggle intro sound | Click the music pill in the intro's bottom bar or press `M`. |
+| Disable intro or music | Uncheck **Play festival intro after sign-in** or **Festival intro music (synthesised live)** in Settings or My Profile. |
+| Replay the intro | `Ctrl+K` -> **Replay festival intro** in either workspace. |
+| Reduce motion | Setting **Reduce motion** stops the intro auto-playing after sign-in, freezes GIF backgrounds on their first frame and makes a manual replay a still poster. The intro switches stay under your control. |
+
+Preferences live alongside appearance settings in the local Java `Preferences` node `com/eventpulse/appearance`: `background.mode` (`none`, `preset` or `custom`), `background.preset`, `background.customFile`, `background.customName`, `festivalIntro.enabled` and `festivalIntro.sound`.
+
 ### Appearance and shortcuts
 
 | Action | How |
 | --- | --- |
 | Switch Light / Dark / System | Segmented control in the login hero, either workspace header, or **Settings -> Appearance** |
+| Change workspace background | Click the **Background** chip in either workspace header, pick a tile in Settings / My Profile, or use `Ctrl+K` -> **Background: ...** |
 | Command palette | `Ctrl+K` in either workspace: type a page name, `Up`/`Down` to move, `Enter` to run, `Esc` to close |
 | Browse the calendar | Choose **Calendar** in either sidebar: `Prev`/`Next` change month, `Today` jumps back, click a day for details |
 | Download a certificate | **My registrations -> Certificate PNG** (enabled for confirmed registrations marked Present) |
-| Calm the interface | **Settings -> Reduce motion** stops confetti, page fades, count-ups, button ripples and the ambient login/backdrop drift |
+| Calm the interface | **Settings -> Reduce motion** stops confetti, page fades, count-ups, button ripples, GIF background motion and intro autoplay, and keeps the ambient login/backdrop drift still |
 | Dismiss a toast | Toasts fade automatically; they never block clicks |
 
-The appearance preference is stored in the local Java `Preferences` node `com/eventpulse/appearance`, and **Reduce motion** is stored alongside it. System mode reads the Windows registry, macOS interface style or GNOME colour scheme without extra dependencies; if detection is unavailable it safely falls back to light.
+The appearance preference is stored in the local Java `Preferences` node `com/eventpulse/appearance`, together with **Reduce motion**, the workspace background and the intro switches. System mode reads the Windows registry, macOS interface style or GNOME colour scheme without extra dependencies; if detection is unavailable it safely falls back to light.
 
 ### Java concepts demonstrated
 
@@ -515,9 +578,11 @@ The appearance preference is stored in the local Java `Preferences` node `com/ev
 - **Static members**: `Event.createdCount`, `PasswordUtil`, `AccessControl`, factory creation, constants.
 - **Generics**: `Repository<T>`, `SimpleTableModel`.
 - **Exception handling**: checked domain exceptions, `AccessDeniedException` and `StorageException`.
-- **File I/O**: buffered CSV reading/writing, RFC 4180 quoting, atomic `Files.move`.
-- **GUI**: Swing, layouts, `CardLayout`, `JTable`, custom painting and animation with `Timer`, `FlatLaf`.
-- **Security**: PBKDF2 password hashing, salted credentials, role-based authorization, ownership checks.
+- **File I/O**: buffered CSV reading/writing, RFC 4180 quoting, atomic `Files.move`, CRC32-hashed custom artwork copies, `ImageIO` GIF/PNG/JPG decoding.
+- **GUI**: Swing, layouts, `CardLayout`, `JTable`, custom painting and animation with `Timer`, `FlatLaf`; a glass-pane intro overlay, layered background panel, modal dialogs, key bindings and a `Scrollable` viewport-tracking column.
+- **Observer pattern**: appearance, motion and background listener lists (`CopyOnWriteArrayList`) keep every open frame, gallery and backdrop in sync; a failing listener never blocks the others.
+- **Java2D and javax.sound.midi**: procedural event-scene GIF generation, antialiased kinetic typography, gradients, paths and clips; runtime MIDI sequence composition and Gervill synthesis.
+- **Security**: PBKDF2 password hashing, salted credentials, role-based authorization, ownership checks, custom file validation and path-traversal rejection.
 
 ---
 
@@ -538,6 +603,9 @@ The appearance preference is stored in the local Java `Preferences` node `com/ev
 | Data looks stale or demo rows are missing | Delete the whole `data` folder and restart to recreate the default accounts and demo data. |
 | VS Code cannot resolve `com.formdev.flatlaf` | Confirm `lib/flatlaf-3.8.jar` exists and reload the Java project. |
 | Text looks garbled on Windows | Run through `run.bat`/VS Code, which set UTF-8; do not change `files.encoding`. |
+| Festival intro is silent | The soundtrack is synthesised live through the JDK MIDI synthesizer. If no audio output device is available, the intro still plays silently; check the music pill/intro switch in Settings or My Profile. |
+| Background does not animate | Check **Reduce motion** in Settings; calm mode freezes GIFs on their first frame. Re-run `make-backgrounds.bat` if `assets\backgrounds\*.gif` are missing. |
+| A custom background stopped appearing | Its copied file in `data\backgrounds\` was moved or deleted; pick the image again. Reimports are content-hashed, so identical files do not pile up. |
 
 ---
 

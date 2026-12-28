@@ -7,6 +7,7 @@ import com.eventpulse.security.Session;
 import com.eventpulse.ui.Refreshable;
 import com.eventpulse.ui.Theme;
 import com.eventpulse.ui.Ui;
+import com.eventpulse.ui.component.BackgroundCard;
 import com.eventpulse.ui.component.CardPanel;
 import com.eventpulse.ui.component.Chip;
 import com.eventpulse.ui.component.FormGrid;
@@ -22,6 +23,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
@@ -143,17 +145,17 @@ public class SettingsPanel extends JPanel implements Refreshable {
         return card;
     }
 
-    private JPanel buildRightColumn() {
-        JPanel column = new JPanel();
-        column.setOpaque(false);
-        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-        column.add(buildStorageCard());
+    private JComponent buildRightColumn() {
+        JPanel column = Ui.scrollableColumn();
+        column.add(new BackgroundCard(this));
         column.add(Box.createVerticalStrut(16));
         column.add(buildPaletteCard());
         column.add(Box.createVerticalStrut(16));
+        column.add(buildStorageCard());
+        column.add(Box.createVerticalStrut(16));
         column.add(buildSecurityCard());
         column.add(Box.createVerticalGlue());
-        return column;
+        return Ui.transparentScroll(column);
     }
 
     private CardPanel buildStorageCard() {
@@ -232,8 +234,8 @@ public class SettingsPanel extends JPanel implements Refreshable {
         reduceMotion.setAlignmentX(Component.LEFT_ALIGNMENT);
         reduceMotion.addActionListener(e -> Motion.setReduced(reduceMotion.isSelected()));
 
-        JLabel motionNote = Ui.label("Calms confetti, page fades, 3D animations and the login hero.",
-                11, Font.PLAIN, Theme.MUTED);
+        JLabel motionNote = Ui.label("Calms confetti, page fades, 3D animations, the login hero, "
+                + "festival backgrounds and the intro.", 11, Font.PLAIN, Theme.MUTED);
         motionNote.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel swatches = new JPanel(new GridLayout(1, 6, 10, 0));

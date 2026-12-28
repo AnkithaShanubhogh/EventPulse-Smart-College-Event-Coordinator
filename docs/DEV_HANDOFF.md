@@ -8,7 +8,7 @@
 
 ---
 
-## 1. What changed in this development pass
+## 1. What changed in these development passes
 
 1. **Pure desktop source tree**
    - Removed web-only files from `main`.
@@ -38,8 +38,27 @@
    - Added TC15-TC30 covering OOP concepts, boundaries, invalid inputs, authorization matrix, CSV round-trip and multi-operation persistence.
    - All 30 pass with zero external test libraries (`test.bat`).
 
-7. **Packaging re-verified**
-   - `package.bat` builds the jlink runtime, smoke-tests it and produces `dist\EventPulse-1.0.0-windows-x64.zip` successfully using the located JDK 17.
+7. **Festival workspace backgrounds and custom artwork import**
+   - Added `BackgroundPreset` (None + Festival stage, Campus lights, Cultural night), immutable `BackgroundChoice`, pure-Java `GifAnimation` decoder, `BackgroundSettings` persistence/import validation/dedupe/path guards, `BackgroundLayer` animated backdrop, and `BackgroundGallery` / `BackgroundPickerDialog` / `BackgroundCard` (embedded in admin Settings and student My Profile).
+   - The default workspace background is **Festival stage**. Selections persist in the `com/eventpulse/appearance` Preferences node (`background.mode`, `background.preset`, `background.customFile`, `background.customName`). Custom art is accepted up to 60 MB, validated as a readable image, and copied to `data/backgrounds/custom-<crc32>.<ext>`.
+   - `tools/BackgroundGifGenerator` (source in `src/com/eventpulse/tools/`) procedurally draws and writes three original bundled GIFs: `assets/backgrounds/festival-stage.gif`, `campus-lights.gif` and `cultural-night.gif` (each 800x450, 20 frames, 120 ms/frame, 2.4 s seamless loop, ~1.3-1.5 MB). `make-backgrounds.bat` regenerates them deterministically (verified identical SHA-256 hashes).
+   - Both workspace headers gained a **Background** chip and `Ctrl+K` commands (open picker, None, each preset, replay intro); header chrome switches to glass styling while artwork is active.
+
+8. **Cinematic festival intro and original synthesised soundtrack**
+   - `FestivalIntro` overlays the frame's glass pane after sign-in with a 3-scene montage, kinetic typography, light ribbons, floating motes, letterboxing, a pulsing **TAP TO ENTER** ring, music/skip pills, ~12 s auto-enter and an exit flash. `LoginFrame.enterWorkspace(...)` delays the welcome toast/confetti until the intro finishes. Key bindings installed by the intro are saved and restored.
+   - `FestivalMusic` composes an original 8-bar, 126 BPM MIDI sequence in A minor (Am-F-C-G) with conductor + lead, pad, bass, arpeggio and drum tracks (480 PPQ, 15,360 ticks) and plays it with the JDK's built-in MIDI synthesizer. `start()` returns `false` silently when no audio device is available; no audio files are bundled.
+   - `IntroPreferences` persists `festivalIntro.enabled` and `festivalIntro.sound` in the appearance node. Reduce motion stops intro autoplay after sign-in and shows a still poster on manual replay.
+
+9. **UI polish and screenshot coverage**
+    - `Chip` supports mutable glass colours; `BackgroundLayer` pauses/resets timers on component show/hide; `Ui.scrollableColumn()` keeps the Settings/Profile right columns viewport-width so the embedded gallery no longer clips; the intro chrome orb/tag overlap was fixed.
+    - `ScreenshotRunner` suppresses intro music, pins the session background to **Festival stage**, captures the intro overlay, picker dialog and custom-art showcase, and regenerated 20 PNGs in `docs/screenshots/`.
+
+10. **Automated tests expanded from 30 to 36**
+    - Added TC31-TC36 covering presets and bundled GIF decoding, background preference round-trips and path-traversal guards, custom artwork import validation/dedupe, GIF delays/clamping/caps/scaling, MIDI composition invariants and Reduce-motion/intro/listener/session-override safety.
+    - All 36 pass (`test.bat`); the new cases need no display and no audio device.
+
+11. **Packaging re-verified**
+    - `package.bat` builds the jlink runtime, runs `ScreenshotRunner` against it as a smoke test (all 20 captures succeeded), and produces `dist\EventPulse-1.0.0-windows-x64.zip` (~42 MB including the bundled runtime and festival GIFs) using the located JDK 17.
 
 ---
 
@@ -48,12 +67,13 @@
 ### Windows batch scripts (auto-locate JDK 17+)
 
 ```bat
-build.bat      :: compile src + test into bin\, copy assets\
-run.bat        :: build, then launch the desktop application
-test.bat       :: build, then run all 30 automated tests
-package.bat    :: build portable jlink runtime + Windows ZIP
-setup-db.bat   :: optional MySQL 8 setup helper
-make-gif.bat   :: regenerate assets\login-hero.gif
+build.bat            :: compile src + test into bin\, copy assets\
+run.bat              :: build, then launch the desktop application
+test.bat             :: build, then run all 36 automated tests
+package.bat          :: build portable jlink runtime + Windows ZIP
+setup-db.bat         :: optional MySQL 8 setup helper
+make-gif.bat         :: regenerate assets\login-hero.gif
+make-backgrounds.bat :: regenerate assets\backgrounds\*.gif (deterministic)
 ```
 
 Force a specific JDK by setting `JAVA_HOME` or `EVENTPULSE_JDK_HOME`.
@@ -118,19 +138,31 @@ EventPulse automated test suite
 [PASS] TC28 - Students are denied every administrator operation and foreign lookups
 [PASS] TC29 - Student profile and password edits enforce boundaries and persistence
 [PASS] TC30 - Mixed operations persist across reload and leave no temporary files
+[PASS] TC31 - Bundled backgrounds, presets and value objects decode and compare correctly
+[PASS] TC32 - Background preferences round-trip and custom paths are guarded
+[PASS] TC33 - Custom artwork import validates, copies, deduplicates and rejects bad files
+[PASS] TC34 - Animated GIF decoder reads delays, loops, clamps and caps frames
+[PASS] TC35 - Festival soundtrack composes a valid 8-bar MIDI score in pure data
+[PASS] TC36 - Motion, intro switches, listeners and session override stay safe
 -----------------------------------------------
-Result: 30 passed, 0 failed
+Result: 36 passed, 0 failed
 ```
 
 ### Desktop launch - `cmd /c run.bat`
 
 - Java process launched: `"C:\Program Files\Java\jdk-17\bin\java.exe" -Dfile.encoding=UTF-8 -cp "bin;lib\*" com.eventpulse.Main`
 - Window title observed: `EventPulse - Sign in`; process responding.
-- Manual demo checklist is in `docs/TEST_CASES.md` (M1-M22).
+- Manual demo checklist is in `docs/TEST_CASES.md` (M1-M29).
+
+### Visual verification - `com.eventpulse.ScreenshotRunner`
+
+- Ran with JDK 17 against a temporary data directory (real `data/` and saved background preference untouched; session override used) and exited `0`.
+- 20 screenshots written: both login frames, admin dashboard, festival intro overlay, admin calendar, admin custom artwork, events, registration, participants, attendance, reports, settings, background picker dialog, student dashboard, student calendar, student custom artwork, explore events, registrations, attendance and profile.
+- Gallery tiles, hint text and intro chrome were visually checked after the width/overlay fixes.
 
 ### Packaging - `cmd /c package.bat`
 
-- Exit code `0`; built bundled runtime, smoke-tested it, produced `dist\EventPulse-1.0.0-windows-x64.zip` (~39.9 MB).
+- Exit code `0`; built bundled runtime, smoke-tested it, produced `dist\EventPulse-1.0.0-windows-x64.zip` (~42 MB).
 
 ---
 
@@ -145,13 +177,19 @@ Result: 30 passed, 0 failed
 - Participants: search by name/USN/event, status/attendance filters, details, cancel booking, reset student password.
 - Attendance: per-event roster, staged Present/Absent selections, save once, mark all present.
 - Reports: dashboard summaries, event-wise table, bar chart, attendance donut, scope filters, CSV export.
-- Settings: change admin password, appearance (Light/Dark/System), Reduce motion, storage/security info.
-- Command palette (`Ctrl+K`), theme switcher, toasts, confetti, page fades, reduce-motion accessibility mode.
+- Settings: change admin password, workspace background gallery (None + three animated scenes + custom import) with intro/music switches, appearance (Light/Dark/System), Reduce motion, storage/security info.
+- Command palette (`Ctrl+K`), **Background** header chip, theme switcher, toasts, confetti, page fades, reduce-motion accessibility mode, festival intro replay.
 
 **Student portal**
 - Student signup (claims existing participant record or creates new account), login, forgot-password via USN + registered email.
-- Personal dashboard, Explore Events, Calendar, My Registrations (self-register/cancel), My Attendance, My Profile (edit profile, change password, PNG participation certificate for confirmed + Present events).
+- Personal dashboard, Explore Events, Calendar, My Registrations (self-register/cancel), My Attendance, My Profile (edit profile, change password, workspace background + intro switches, PNG participation certificate for confirmed + Present events).
 - Every student screen calls services that enforce `requireSelf` / `requireStudent`; hiding UI is not the security boundary.
+
+**Festival experience (both portals)**
+- Three original animated workspace backgrounds (Festival stage, Campus lights, Cultural night) as seamless 800x450 GIFs generated in pure Java2D by `BackgroundGifGenerator`, plus None (live aurora) and validated custom GIF/PNG/JPG import copied into `data/backgrounds/`.
+- Cinematic `FestivalIntro` glass-pane overlay after sign-in (skippable, auto-enters, music toggle, disable/replay preferences).
+- Original `FestivalMusic` MIDI soundtrack synthesised at runtime through the JDK synthesizer, with silent fallback when no audio device exists.
+- Reduce-motion support: no intro autoplay, still background frame, still intro poster on replay. Background/intro preferences persist in the local appearance node.
 
 **Storage and domain**
 - CSV default: RFC 4180 quoting, atomic temp-file writes, readable IDs (`EVT-001`, `STU-001`, `REG-001`, `ATT-001`, `ADM-001`), first-run demo seed.
@@ -179,6 +217,10 @@ Result: 30 passed, 0 failed
 | **Authorization / security** | `AccessControl.requireAdmin()` (`AccessControl.java:54`), `requireSelf(...)` (`AccessControl.java:69`); `RegistrationService.isRegistered` guard (`RegistrationService.java:123-124`); `PasswordUtil.java:15,33,46` | Every sensitive service operation checks the session role/ownership; TC28 covers the full student-denial matrix. |
 | **File I/O and atomicity** | `CsvUtil.java:37-65` (temp file + atomic `Files.move` at `:58`), `CsvUtil.java:67-77` (RFC 4180 escaping) | Quoted commas/newlines/quotes and Unicode round-trip; cancelled/failed operations do not leave half-written CSV or `.tmp` files (TC25, TC30). |
 | **Registration atomicity** | `RegistrationService.java:62-65` | Duplicate/capacity checks run in `reserve(...)` before `students.save(student)`; rejected registrations leave new and existing student records untouched (TC20). |
+| **Immutable value objects & enums** | `BackgroundChoice.java` (record, normalising compact constructor), `BackgroundPreset.java` (stable ids + `fromId` lookup) | Background selections are immutable, value-comparable and safe to share between frames, galleries and preferences; presets carry labels, descriptions and asset paths while unknown stored ids fall back to None (TC31). |
+| **Observer / listener pattern** | `BackgroundSettings.addListener/removeListener/notifyListeners` (`BackgroundSettings.java:50,63-116`), `Motion.addListener/removeListener`, `BackgroundLayer`/`BackgroundGallery` subscribe/unsubscribe on show/hide | Changing one setting updates every open frame header, backdrop and gallery; a failing listener is isolated so it cannot block the others (TC36). |
+| **Composition** | `FestivalMusic.compose()` (6 MIDI tracks), `FestivalIntro.IntroPane` (three decoded GIF scenes + mote/ribbon layers), `BackgroundLayer` (wraps `GifAnimation` + aurora fallback) | Complex visuals and audio are built from small cooperating objects instead of one monolithic class. |
+| **Java2D / MIDI / ImageIO APIs** | `BackgroundGifGenerator.java`, `GifAnimation.java`, `FestivalIntro.java`, `FestivalMusic.java` | Procedural GIF authoring, GIF frame/delay parsing, animated custom painting, glass-pane overlay, runtime MIDI composition/synthesis and image format validation - all with the standard JDK only. |
 
 ---
 
@@ -190,8 +232,9 @@ Result: 30 passed, 0 failed
 | OOP concept checks | TC15-TC16 | Abstract `Person`, `role()`/`getRole()` dynamic dispatch, `Session.forPerson`, `currentUser()`, session refresh; `Repository<T>` interface, abstract CSV/JDBC templates, interchangeable generic storage. |
 | Boundary and invalid inputs | TC17-TC19, TC21-TC24, TC25-TC27, TC29 | Capacity 0/1/10,000/10,001; text/description/date nulls and min/max lengths; USN/email/semester/password boundaries; UNMARKED/null attendance; cancel invalid states; event update/cancel/delete rules; date/search/recursion boundaries; CSV quoting/Unicode; USN normalisation; admin password rules; profile/password boundaries. |
 | Atomicity, authorization, persistence | TC20, TC28, TC30 | No partial student writes on rejected registration; full admin-vs-student and cross-student denial matrix; multi-entity state + credentials persist across reload with no leftover temp files. |
+| Festival backgrounds, intro and soundtrack | TC31-TC36 | Bundled preset GIF decoding and value semantics; preference round-trips, fallbacks and path-traversal guards; custom artwork validation, content-hash dedupe and rejection paths; GIF delays, loop boundaries, clamping, frame/size caps and scaling; 6-track 8-bar MIDI score validity and silent-safe lifecycle; Reduce-motion helpers, intro switches, listener isolation and session overrides. |
 
-Each case runs in its own temp directory (cleaned up afterwards) and never touches the real `data/` folder. Expected console output ends with `Result: 30 passed, 0 failed`.
+Each case runs in its own temp directory (cleaned up afterwards) and never touches the real `data/` folder. Expected console output ends with `Result: 36 passed, 0 failed`. The background/intro cases also run without a display or audio device; their throw-away Preferences node is removed and the two real intro switches are saved/restored in `finally`.
 
 ---
 
@@ -208,11 +251,12 @@ UI (Swing panels/frames)
 - **security**: `Session`, `AccessControl`.
 - **service**: `AuthService`, `StudentService`, `EventService`, `RegistrationService`, `ParticipantService`, `AttendanceService`, `ReportService`, `ReportExporter`, DTO records.
 - **repository**: interfaces + `file` (CSV/properties) + `mysql` (JDBC, schema, settings).
-- **ui**: `Theme`, `Ui`, frames, reusable components, admin/student panels.
+- **ui**: `Theme`, `Ui`, frames, reusable components (including `BackgroundPreset`, `BackgroundChoice`, `GifAnimation`, `BackgroundSettings`, `BackgroundLayer`, `BackgroundGallery`, `BackgroundPickerDialog`, `BackgroundCard`, `FestivalIntro`, `FestivalMusic`, `IntroPreferences`), admin/student panels.
+- **tools**: `BackgroundGifGenerator` (procedural authoring of the bundled event-scene GIFs).
 - **util**: `CsvUtil`, `PasswordUtil`, `Validation`, `DateUtil`, `IdGenerator`, `PreferenceSupport`.
 - **exception**: checked domain exceptions + unchecked `AccessDeniedException`/`StorageException`.
 
-Size (current `main`): ~117 Java source files (~14.8k lines) and 1 test file (~1.5k lines), 30 automated cases.
+Size (current `main`): 129 Java source files (~19.4k lines) and 1 test file (~2.1k lines), 36 automated cases.
 
 ---
 
@@ -224,6 +268,10 @@ Size (current `main`): ~117 Java source files (~14.8k lines) and 1 test file (~1
 - **How do you switch from CSV to MySQL?** Create `db.properties` (or run `setup-db.bat`); `AppContext` selects `MySql*Repository` implementations without changing services or UI.
 - **How are rules enforced outside the UI?** Services call `Validation` and `AccessControl.requireAdmin()` / `requireSelf(...)` before touching data; `TestRunner` calls services directly as tests.
 - **What prevents data corruption?** CSV writes go through a temp file and atomic move; rejected registration validates before saving; cancelling removes attendance and frees a seat; deleting events with registrations is blocked.
+- **How does the festival "video" work without video files?** `FestivalIntro` draws every frame live with Java2D on the frame's glass pane - three bundled scene GIFs with crossfades, kinetic typography, ribbons and motes - so there is no HTML, browser or codec dependency. The JDK 17 standard library has no built-in MP4/H.264/WebM decoder; users can import their own footage as an animated GIF (or PNG/JPG frame) through **Choose image/GIF...**.
+- **How is the music made?** `FestivalMusic.compose()` builds a 6-track MIDI `Sequence` (126 BPM, 8 bars, Am-F-C-G) in memory and plays it through the JDK's built-in synthesizer. Nothing is downloaded or bundled; if no audio device exists `start()` returns `false` and the intro stays silent.
+- **How are custom images kept safe?** `BackgroundSettings.installCustom` checks extension (`.gif/.png/.jpg/.jpeg`), non-empty size and the 60 MB cap, proves the file decodes via `ImageIO`, then copies it to `data/backgrounds/custom-<crc32>.<ext>` via a temp file. Preferences store only the file name; `load` resolves it inside `data/backgrounds` and rejects traversal or missing files by falling back to the aurora.
+- **How does Reduce motion affect the festival layer?** Sign-in skips intro autoplay, `BackgroundLayer` paints only frame 0 and stops its timer, and manual intro replay shows a still poster. The same preference drives confetti, page fades, count-ups and aurora drift.
 
 ---
 
@@ -231,20 +279,22 @@ Size (current `main`): ~117 Java source files (~14.8k lines) and 1 test file (~1
 
 | Rubric area | Development evidence to cite |
 | --- | --- |
-| A. Problem / requirements | README feature list; two portals; CSV/MySQL; problem statement can cite manual event-coordination workflow and role separation. |
-| B. Design & OOP | Section 5 above; `docs/UML.md` package/domain/security/repository diagrams. |
-| C. Java implementation | `src/` packages (~117 files): Swing UI, services, CSV + JDBC repositories, validation, security, exceptions, records/enums/streams. |
-| D. Testing / debugging | 30/30 automated cases (`test.bat`, `docs/TEST_CASES.md`); JDK mismatch fixed with launcher; registration atomicity and `isRegistered` ownership bugs fixed; verified JDK 17 build/run/package. |
-| E. Demonstration / execution | `run.bat` launch verified (`EventPulse - Sign in`); manual checklist M1-M22; `package.bat` portable ZIP verified. |
-| F. Report | Use Sections 1-7 and `docs/UML.md`; screenshots in `docs/screenshots/`. |
-| G. Individual contribution | Development commit history on `main` (launcher, OOP wiring, cleanup, tests, docs); teammates add their report/demo contributions. |
-| H. Viva | Section 8 quick notes; be ready to show `Person.role()`, `Session.forPerson`, `Repository<T>` implementations, `AccessControl`, and run `test.bat` live. |
+| A. Problem / requirements | README feature list; two portals; CSV/MySQL; pure-Java festival background/intro experience; problem statement can cite manual event-coordination workflow and role separation. |
+| B. Design & OOP | Section 5 above; `docs/UML.md` package/domain/security/repository diagrams; immutable `BackgroundChoice`/`BackgroundPreset`, listener/observer updates, composition in `FestivalMusic`/`FestivalIntro`. |
+| C. Java implementation | `src/` packages (129 files, ~19.4k lines): Swing UI, services, CSV + JDBC repositories, validation, security, exceptions, records/enums/streams, pure-Java GIF decoder/encoder, Java2D intro and MIDI composition. |
+| D. Testing / debugging | 36/36 automated cases (`test.bat`, `docs/TEST_CASES.md`); JDK mismatch fixed with launcher; registration atomicity and `isRegistered` ownership bugs fixed; gallery clipping and intro chrome overlap fixed; verified JDK 17 build/run/screenshots/package. |
+| E. Demonstration / execution | `run.bat` launch verified (`EventPulse - Sign in`); manual checklist M1-M29; `ScreenshotRunner` rendered 20 screens including intro overlay, picker and custom art; `package.bat` portable ZIP verified. |
+| F. Report | Use Sections 1-7 and `docs/UML.md`; 20 screenshots in `docs/screenshots/`. |
+| G. Individual contribution | Development commit history on `main` (launcher, OOP wiring, cleanup, tests, docs, festival background/intro/music stack); teammates add their report/demo contributions. |
+| H. Viva | Section 8 quick notes; be ready to show `Person.role()`, `Session.forPerson`, `Repository<T>` implementations, `AccessControl`, the listener/background pipeline, and run `test.bat` live. |
 
 ---
 
 ## 10. Scope notes / known limitations
 
 - The automated suite exercises the CSV backend and OOP/security rules; the MySQL/JDBC repository code is unchanged and still requires a local MySQL 8 instance to verify (see `setup-db.bat` and `docs/TEST_CASES.md` MySQL verification notes).
+- Pure JDK 17 has no built-in MP4/H.264/WebM video decoder, so the festival "video" is an original Java2D motion sequence plus bundled animated GIF scenes, with custom GIF/PNG/JPG import instead of direct video playback.
+- The intro soundtrack is synthesised live through the JDK MIDI synthesizer; on machines with no audio output device it safely plays silently. No third-party footage, artwork or music is bundled - all three scenes, the intro visuals and the score are original and generated in code.
 - Only one administrator account is created by default; the schema supports more rows.
 - Waitlist auto-promotion and email/SMS notifications are listed as future enhancements in `README.md`, not implemented.
 - `web-demo` branch is intentionally separate from `main` and is not part of the college deliverable.
