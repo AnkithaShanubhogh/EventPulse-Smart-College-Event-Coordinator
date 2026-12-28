@@ -215,7 +215,9 @@ public class EventCard extends RoundedPanel {
         this.selected = selected;
         setOutlineColor(selected ? Theme.VIOLET : Theme.BORDER);
         setFillColor(selected
-                ? (Theme.isDark() ? Theme.alpha(Theme.VIOLET, 34) : new Color(0xFBFAFF))
+                ? (Theme.isDark()
+                        ? Theme.alpha(Theme.mix(Theme.CARD_SOLID, Theme.VIOLET, 0.24f), 214)
+                        : Theme.CARD_ALT)
                 : Theme.CARD);
     }
 

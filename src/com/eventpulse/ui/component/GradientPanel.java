@@ -31,10 +31,10 @@ public class GradientPanel extends JPanel {
         g2.fillRect(0, 0, getWidth(), getHeight());
 
         g2.setPaint(new GradientPaint(getWidth() - 320, -160, Theme.alpha(Theme.VIOLET, 110),
-                getWidth(), 220, new Color(0x7966F5, true)));
+                getWidth(), 220, Theme.alpha(Theme.VIOLET, 0)));
         g2.fill(new Ellipse2D.Double(getWidth() - 330, -170, 480, 480));
         g2.setPaint(new GradientPaint(-160, getHeight() - 260, Theme.alpha(Theme.CYAN, 75),
-                260, getHeight(), new Color(0x29D9D0, true)));
+                260, getHeight(), Theme.alpha(Theme.CYAN, 0)));
         g2.fill(new Ellipse2D.Double(-170, getHeight() - 290, 420, 420));
 
         g2.setStroke(new BasicStroke(1f));

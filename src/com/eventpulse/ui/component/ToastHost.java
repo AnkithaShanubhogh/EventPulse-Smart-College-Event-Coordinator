@@ -84,7 +84,7 @@ public final class ToastHost {
         try {
             window.setBackground(new Color(0, 0, 0, 0));
         } catch (RuntimeException ex) {
-            window.setBackground(Theme.CARD);
+            window.setBackground(Theme.CARD_SOLID);
         }
         ToastCard card = new ToastCard(message, kind);
         window.setContentPane(card);
@@ -204,7 +204,7 @@ public final class ToastHost {
             g2.setColor(Theme.alpha(Theme.SHADOW, Theme.isDark() ? 90 : 30));
             g2.fillRoundRect(3, 5, w - 6, h - 4, arc, arc);
 
-            g2.setColor(Theme.CARD);
+            g2.setColor(Theme.CARD_SOLID);
             g2.fillRoundRect(0, 0, w - 4, h, arc, arc);
             g2.setColor(Theme.BORDER_STRONG);
             g2.drawRoundRect(0, 0, w - 5, h - 1, arc, arc);

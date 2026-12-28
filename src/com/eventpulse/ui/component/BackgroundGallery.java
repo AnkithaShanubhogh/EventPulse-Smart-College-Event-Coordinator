@@ -249,7 +249,7 @@ public class BackgroundGallery extends JPanel {
             this.selected = selected;
 
             setArc(16);
-            setFillColor(selected ? Theme.ACCENT_LIGHT : Theme.CARD);
+            setFillColor(selected ? Theme.ACCENT_LIGHT : Theme.CARD_INNER);
             setOutlineColor(selected ? Theme.accent().primary() : Theme.BORDER);
             setBorder(BorderFactory.createEmptyBorder(9, 9, 9, 9));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

@@ -408,16 +408,17 @@ public class EventCalendarPanel extends JPanel implements Refreshable {
 
         private void applyColours() {
             if (!inMonth) {
-                setFillColor(Theme.isDark() ? Theme.alpha(Theme.CARD, 90) : new Color(0xFAFBFF));
+                setFillColor(Theme.alpha(Theme.CARD_SOLID, Theme.isDark() ? 72 : 88));
                 setOutlineColor(hovered ? Theme.BORDER : null);
             } else if (selected) {
-                setFillColor(Theme.isDark() ? Theme.alpha(Theme.VIOLET, 48) : Theme.ACCENT_LIGHT);
+                setFillColor(Theme.isDark() ? Theme.alpha(Theme.VIOLET, 80) : Theme.ACCENT_LIGHT);
                 setOutlineColor(Theme.VIOLET);
             } else if (today) {
-                setFillColor(Theme.isDark() ? Theme.alpha(Theme.CYAN, 26) : new Color(0xE6FBF9));
+                setFillColor(Theme.isDark() ? Theme.alpha(Theme.CYAN, 44)
+                        : Theme.alpha(new Color(0xE6FBF9), 190));
                 setOutlineColor(hovered ? Theme.CYAN : Theme.alpha(Theme.CYAN, 170));
             } else {
-                setFillColor(hovered ? Theme.CARD_ALT : Theme.CARD);
+                setFillColor(hovered ? Theme.CARD_HOVER : Theme.CARD_INNER);
                 setOutlineColor(hovered ? Theme.alpha(Theme.VIOLET, 150) : Theme.BORDER);
             }
         }

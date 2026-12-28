@@ -364,7 +364,7 @@ public class DashboardPanel extends JPanel implements Refreshable {
                 default -> "participants";
             };
             RoundedPanel row = new RoundedPanel(new BorderLayout(10, 0));
-            row.setFillColor(Theme.CARD);
+            row.setFillColor(Theme.CARD_INNER);
             row.setOutlineColor(null);
             row.setArc(10);
             row.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
@@ -395,12 +395,12 @@ public class DashboardPanel extends JPanel implements Refreshable {
             row.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    row.setFillColor(Theme.CARD_ALT);
+                    row.setFillColor(Theme.CARD_HOVER);
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    row.setFillColor(Theme.CARD);
+                    row.setFillColor(Theme.CARD_INNER);
                 }
 
                 @Override

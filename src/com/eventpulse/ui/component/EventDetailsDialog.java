@@ -89,7 +89,7 @@ public final class EventDetailsDialog {
         card.setArc(22);
         card.setShadow(true);
         card.setShadowSize(16);
-        card.setFillColor(Theme.CARD);
+        card.setFillColor(Theme.CARD_SOLID);
         card.setOutlineColor(Theme.BORDER_STRONG);
         card.setBorder(BorderFactory.createEmptyBorder(20, 22, 18, 22));
         card.setPreferredSize(new Dimension(560, 440));

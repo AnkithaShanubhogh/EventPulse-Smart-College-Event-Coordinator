@@ -101,8 +101,9 @@ public final class Ui {
     public static JScrollPane scroll(JTable table) {
         JScrollPane pane = new JScrollPane(table);
         pane.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        pane.getViewport().setBackground(Theme.CARD);
-        pane.setBackground(Theme.CARD);
+        pane.setOpaque(false);
+        pane.getViewport().setOpaque(false);
+        pane.getViewport().setBackground(new Color(0, 0, 0, 0));
         return pane;
     }
 
@@ -110,6 +111,9 @@ public final class Ui {
         JScrollPane pane = new JScrollPane(component);
         pane.setPreferredSize(new Dimension(width, height));
         pane.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        pane.setOpaque(false);
+        pane.getViewport().setOpaque(false);
+        pane.getViewport().setBackground(new Color(0, 0, 0, 0));
         return pane;
     }
 
@@ -171,7 +175,8 @@ public final class Ui {
         table.setIntercellSpacing(new Dimension(0, 1));
         table.setShowVerticalLines(false);
         table.setShowHorizontalLines(true);
-        table.setBackground(Theme.CARD);
+        table.setOpaque(false);
+        table.setBackground(Theme.CARD_INNER);
         table.setForeground(Theme.TEXT);
         table.setGridColor(Theme.isDark() ? new Color(0x222C42) : new Color(0xEDF0F7));
         table.setSelectionBackground(Theme.ACCENT_LIGHT);

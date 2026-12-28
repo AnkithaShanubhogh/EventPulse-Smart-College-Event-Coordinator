@@ -197,7 +197,7 @@ public class SettingsPanel extends JPanel implements Refreshable {
 
     private CardPanel buildPaletteCard() {
         CardPanel card = new CardPanel("Appearance & accent palette");
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 355));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 440));
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel appearance = Ui.label("THEME", 10, Font.BOLD, Theme.MUTED);

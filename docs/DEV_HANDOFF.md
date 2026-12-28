@@ -60,6 +60,11 @@
 11. **Packaging re-verified**
     - `package.bat` builds the jlink runtime, runs `ScreenshotRunner` against it as a smoke test (all 20 captures succeeded), and produces `dist\EventPulse-1.0.0-windows-x64.zip` (~42 MB including the bundled runtime and festival GIFs) using the located JDK 17.
 
+12. **Presentation readability and Reports layout**
+    - `ReportPanel` now lays out totals, the full event report table with export actions, then the charts inside `Ui.transparentScroll(Ui.scrollableColumn())`. A laptop-sized window previously crushed the table to 0-7 px of visible rows; the table now keeps its own viewport height, shows all rows plus export buttons on first open, and the page scrolls to the charts below. Column widths were retuned so labels such as `Completed` no longer truncate.
+    - Added the **Indigo Gold** accent palette (`#4F46E5` indigo + `#F59E0B` amber) for bright-room/daytime projector visibility, plus **Sky Blue** (`#0284C7` + `#38BDF8`, canvas `#EAF7FF`) and **Light Purple** (`#7C3AED` + `#A78BFA`, canvas `#F5F0FF`). All eight palettes appear in Settings, header accent cycling and `Ctrl+K` color commands; the Settings appearance card was widened to hold the extra pills, and `GlowButton` gradients / sidebar glows now derive from the active accent so white labels stay readable on pastel palettes. Recommended presentation combination: **Light + Indigo Gold**; the refreshed `docs/screenshots/` use **Light + Light Purple**.
+    - Workspace cards are now translucent glass: `Theme.CARD` is alpha-blended (light white @ 214/255, dark navy @ 212/255) with opaque `CARD_SOLID` for dialogs, the command palette, toasts, chart nodes and table UIManager defaults, and `CARD_INNER` / `CARD_HOVER` for nested timeline rows, calendar day cells and gallery tiles. Table viewports are non-opaque so rows sit on the glass card, light-mode `MUTED` / `FAINT` text was darkened for contrast over artwork, and the result was screenshot-verified over the Festival stage GIF in Light + Light Purple, Light + Sky Blue and Dark.
+
 ---
 
 ## 2. How to build, run and test

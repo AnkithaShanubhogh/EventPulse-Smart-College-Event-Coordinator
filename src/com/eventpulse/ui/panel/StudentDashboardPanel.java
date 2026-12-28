@@ -362,7 +362,7 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
             String target = row.attendanceStatus().name().equals("UNMARKED")
                     ? "registrations" : "attendance";
             RoundedPanel entry = new RoundedPanel(new BorderLayout(10, 0));
-            entry.setFillColor(Theme.CARD);
+            entry.setFillColor(Theme.CARD_INNER);
             entry.setOutlineColor(null);
             entry.setArc(10);
             entry.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
@@ -392,12 +392,12 @@ public class StudentDashboardPanel extends JPanel implements Refreshable {
             entry.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    entry.setFillColor(Theme.CARD_ALT);
+                    entry.setFillColor(Theme.CARD_HOVER);
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    entry.setFillColor(Theme.CARD);
+                    entry.setFillColor(Theme.CARD_INNER);
                 }
 
                 @Override

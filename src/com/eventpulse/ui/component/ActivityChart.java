@@ -178,7 +178,7 @@ public class ActivityChart extends JPanel {
             }
             g2.setColor(Theme.alpha(lineColor, 55));
             g2.fill(new Ellipse2D.Double(xs[i] - 8, ys[i] - 8, 16, 16));
-            g2.setColor(Theme.CARD);
+            g2.setColor(Theme.CARD_SOLID);
             g2.fill(new Ellipse2D.Double(xs[i] - 4.5, ys[i] - 4.5, 9, 9));
             g2.setColor(lineColor);
             g2.setStroke(new BasicStroke(2f));

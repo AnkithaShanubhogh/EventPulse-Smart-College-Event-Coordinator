@@ -74,7 +74,7 @@ public final class CommandPalette {
         RoundedPanel card = new RoundedPanel(new BorderLayout(0, 12));
         card.setArc(22);
         card.setShadow(true);
-        card.setFillColor(Theme.CARD);
+        card.setFillColor(Theme.CARD_SOLID);
         card.setOutlineColor(Theme.BORDER_STRONG);
         card.setBorder(BorderFactory.createEmptyBorder(18, 18, 14, 18));
         card.setPreferredSize(new Dimension(600, 440));

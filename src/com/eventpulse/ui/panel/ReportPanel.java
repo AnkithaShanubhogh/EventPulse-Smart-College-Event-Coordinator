@@ -77,29 +77,42 @@ public class ReportPanel extends JPanel implements Refreshable {
         this.reports = reports;
 
         setOpaque(false);
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
 
+        // The whole page scrolls when the window is short, so the report table
+        // and export buttons stay reachable on smaller laptop screens. Each
+        // block keeps an explicit height, which stops the table from being
+        // squeezed to zero rows by the surrounding BorderLayouts.
+        JPanel page = Ui.scrollableColumn();
+        page.add(buildStats());
+        page.add(Box.createVerticalStrut(14));
+        page.add(buildTableCard());
+        page.add(Box.createVerticalStrut(14));
+        page.add(buildCharts());
+        add(Ui.transparentScroll(page), BorderLayout.CENTER);
+
+        scopeBox.addActionListener(e -> loadReport());
+    }
+
+    private JPanel buildStats() {
         JPanel stats = new JPanel(new GridLayout(1, 3, 16, 0));
         stats.setOpaque(false);
+        stats.setAlignmentX(Component.LEFT_ALIGNMENT);
         stats.add(eventsCard);
         stats.add(registeredCard);
         stats.add(attendanceCard);
-        add(stats, BorderLayout.NORTH);
-
-        JPanel body = new JPanel(new BorderLayout(0, 14));
-        body.setOpaque(false);
-        body.add(buildCharts(), BorderLayout.NORTH);
-        body.add(buildTableCard(), BorderLayout.CENTER);
-        add(body, BorderLayout.CENTER);
-
-        scopeBox.addActionListener(e -> loadReport());
+        int height = stats.getPreferredSize().height;
+        stats.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        return stats;
     }
 
     private JPanel buildCharts() {
         JPanel row = new JPanel(new GridLayout(1, 2, 16, 0));
         row.setOpaque(false);
-        row.setPreferredSize(new Dimension(10, 246));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setPreferredSize(new Dimension(10, 214));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 214));
         row.add(buildBarCard());
         row.add(buildDonutCard());
         return row;
@@ -119,7 +132,7 @@ public class ReportPanel extends JPanel implements Refreshable {
         CardPanel card = new CardPanel("Overall attendance");
         JPanel content = new JPanel(new BorderLayout(12, 0));
         content.setOpaque(false);
-        donut.setPreferredSize(new Dimension(168, 168));
+        donut.setPreferredSize(new Dimension(138, 138));
         content.add(donut, BorderLayout.WEST);
 
         JPanel legend = new JPanel();
@@ -128,7 +141,7 @@ public class ReportPanel extends JPanel implements Refreshable {
         presentChip.setAlignmentX(Component.LEFT_ALIGNMENT);
         absentChip.setAlignmentX(Component.LEFT_ALIGNMENT);
         unmarkedChip.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel note = Ui.label("Attendance is counted across every confirmed registration.",
+        JLabel note = Ui.label("Across every confirmed registration.",
                 11, Font.PLAIN, Theme.MUTED);
         note.setAlignmentX(Component.LEFT_ALIGNMENT);
         legend.add(Box.createVerticalGlue());
@@ -148,7 +161,11 @@ public class ReportPanel extends JPanel implements Refreshable {
 
     private CardPanel buildTableCard() {
         CardPanel card = new CardPanel("Event report");
-        JPanel content = new JPanel(new BorderLayout(0, 10));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setPreferredSize(new Dimension(10, 396));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        card.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
+        JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setOpaque(false);
         content.add(buildToolbar(), BorderLayout.NORTH);
         content.add(Ui.scroll(table), BorderLayout.CENTER);
@@ -175,8 +192,20 @@ public class ReportPanel extends JPanel implements Refreshable {
     }
 
     private JPanel buildFooter() {
-        JPanel footer = new JPanel(new BorderLayout(8, 6));
+        JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setOpaque(false);
+
+        JPanel notes = new JPanel();
+        notes.setOpaque(false);
+        notes.setLayout(new BoxLayout(notes, BoxLayout.Y_AXIS));
+        JLabel hint = Ui.label("Exports open in Excel, Numbers or Google Sheets.",
+                12, Font.PLAIN, Theme.MUTED);
+        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        message.setAlignmentX(Component.LEFT_ALIGNMENT);
+        notes.add(hint);
+        notes.add(Box.createVerticalStrut(2));
+        notes.add(message);
+        footer.add(notes, BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
@@ -186,11 +215,7 @@ public class ReportPanel extends JPanel implements Refreshable {
         exportParticipants.addActionListener(e -> exportParticipants());
         actions.add(exportSummary);
         actions.add(exportParticipants);
-
-        footer.add(Ui.label("Exports open in Excel, Numbers or Google Sheets.",
-                12, Font.PLAIN, Theme.MUTED), BorderLayout.WEST);
         footer.add(actions, BorderLayout.EAST);
-        footer.add(message, BorderLayout.SOUTH);
         return footer;
     }
 
@@ -249,7 +274,9 @@ public class ReportPanel extends JPanel implements Refreshable {
             }
 
             Ui.styleTable(table);
-            int[] widths = {76, 160, 86, 102, 90, 74, 86, 82, 70, 66, 76, 84};
+            // Chosen so the 12 columns still fit a laptop-width table without
+            // cutting off labels such as "Completed" or "Attendance".
+            int[] widths = {70, 150, 84, 94, 112, 68, 78, 75, 62, 58, 80, 82};
             for (int i = 0; i < widths.length && i < table.getColumnCount(); i++) {
                 table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
             }

@@ -70,6 +70,14 @@ public final class Theme {
                 new Color(0x6151D9), new Color(0xA99BFF), new Color(0xEDEBFF), new Color(0x262142)),
         OCEAN("Ocean Pulse", new Color(0x2563EB), new Color(0x22D3EE),
                 new Color(0x1D4ED8), new Color(0x60A5FA), new Color(0xE8F1FF), new Color(0x162544)),
+        INDIGO_GOLD("Indigo Gold", new Color(0x4F46E5), new Color(0xF59E0B),
+                new Color(0x3730A3), new Color(0xC7D2FE), new Color(0xEEF2FF), new Color(0x231C42)),
+        SKY_BLUE("Sky Blue", new Color(0x0284C7), new Color(0x38BDF8),
+                new Color(0x075985), new Color(0x7DD3FC), new Color(0xE0F2FE), new Color(0x0C4A6E),
+                new Color(0xEAF7FF)),
+        LIGHT_PURPLE("Light Purple", new Color(0x7C3AED), new Color(0xA78BFA),
+                new Color(0x5B21B6), new Color(0xC4B5FD), new Color(0xF3E8FF), new Color(0x2E1065),
+                new Color(0xF5F0FF)),
         EMERALD("Emerald Aurora", new Color(0x10B981), new Color(0x38BDF8),
                 new Color(0x059669), new Color(0x34D399), new Color(0xE4FAF2), new Color(0x11332B)),
         CORAL("Sunset Coral", new Color(0xF43F5E), new Color(0xFB923C),
@@ -84,9 +92,15 @@ public final class Theme {
         private final Color darkAccent;
         private final Color lightBg;
         private final Color darkBg;
+        private final Color lightCanvas;
 
         Accent(String label, Color primary, Color secondary, Color lightDark,
                Color darkAccent, Color lightBg, Color darkBg) {
+            this(label, primary, secondary, lightDark, darkAccent, lightBg, darkBg, new Color(0xF5F7FB));
+        }
+
+        Accent(String label, Color primary, Color secondary, Color lightDark,
+               Color darkAccent, Color lightBg, Color darkBg, Color lightCanvas) {
             this.label = label;
             this.primary = primary;
             this.secondary = secondary;
@@ -94,6 +108,7 @@ public final class Theme {
             this.darkAccent = darkAccent;
             this.lightBg = lightBg;
             this.darkBg = darkBg;
+            this.lightCanvas = lightCanvas;
         }
 
         public String label() {
@@ -106,6 +121,11 @@ public final class Theme {
 
         public Color secondary() {
             return secondary;
+        }
+
+        /** Page canvas behind the white cards in light mode. */
+        public Color lightCanvas() {
+            return lightCanvas;
         }
 
         public static Accent parse(String value) {
@@ -137,13 +157,20 @@ public final class Theme {
     public static Color ACCENT_DARK = new Color(0x6151D9);
     public static Color ACCENT_LIGHT = new Color(0xEDEBFF);
     public static Color BACKGROUND = SOFT_WHITE;
-    public static Color CARD = Color.WHITE;
+    /** Translucent glass card surface: lets the workspace artwork show through. */
+    public static Color CARD = new Color(255, 255, 255, 214);
+    /** Opaque card tone for popups, dialogs and toasts that sit above the app. */
+    public static Color CARD_SOLID = Color.WHITE;
+    /** Subtle translucent inner strip used for rows and tiles on a glass card. */
+    public static Color CARD_INNER = new Color(255, 255, 255, 96);
+    /** Slightly stronger translucent fill for hovered rows and tiles. */
+    public static Color CARD_HOVER = new Color(255, 255, 255, 140);
     public static Color CARD_ALT = new Color(0xFAFBFF);
     public static Color BORDER = new Color(0xE4E9F2);
     public static Color BORDER_STRONG = new Color(0xD3DAE8);
     public static Color TEXT = NAVY;
-    public static Color MUTED = SLATE;
-    public static Color FAINT = new Color(0xAAB5C6);
+    public static Color MUTED = new Color(0x4B5A70);
+    public static Color FAINT = new Color(0x607086);
 
     public static Color NEUTRAL = new Color(0x8491A5);
     public static Color NEUTRAL_BG = new Color(0xEFF2F7);
@@ -263,6 +290,15 @@ public final class Theme {
         return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
+    /** Linear RGB mix, used to derive tinted surfaces from the light canvas. */
+    public static Color mix(Color a, Color b, float amount) {
+        float t = Math.max(0f, Math.min(1f, amount));
+        return new Color(
+                Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+                Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
     /** A readable foreground for a filled status chip. */
     public static Color on(Color background) {
         return new Color(
@@ -283,7 +319,10 @@ public final class Theme {
             SLATE = new Color(0x94A3B8);
 
             BACKGROUND = new Color(0x0B1020);
-            CARD = new Color(0x151C2E);
+            CARD = new Color(21, 28, 46, 212);
+            CARD_SOLID = new Color(0x151C2E);
+            CARD_INNER = new Color(255, 255, 255, 20);
+            CARD_HOVER = new Color(255, 255, 255, 34);
             CARD_ALT = new Color(0x1A2233);
             BORDER = new Color(0x26314A);
             BORDER_STRONG = new Color(0x33405C);
@@ -313,17 +352,21 @@ public final class Theme {
             SIDEBAR_MUTED = new Color(0x6B7790);
             SHADOW = Color.BLACK;
         } else {
-            SOFT_WHITE = new Color(0xF5F7FB);
-            SLATE = new Color(0x8491A5);
+            Color canvas = palette.lightCanvas();
+            SOFT_WHITE = canvas;
+            SLATE = new Color(0x4B5A70);
 
-            BACKGROUND = SOFT_WHITE;
-            CARD = Color.WHITE;
-            CARD_ALT = new Color(0xFAFBFF);
+            BACKGROUND = canvas;
+            CARD = new Color(255, 255, 255, 214);
+            CARD_SOLID = Color.WHITE;
+            CARD_INNER = new Color(255, 255, 255, 96);
+            CARD_HOVER = new Color(255, 255, 255, 140);
+            CARD_ALT = mix(canvas, Color.WHITE, 0.55f);
             BORDER = new Color(0xE4E9F2);
             BORDER_STRONG = new Color(0xD3DAE8);
             TEXT = NAVY;
-            MUTED = SLATE;
-            FAINT = new Color(0xAAB5C6);
+            MUTED = new Color(0x4B5A70);
+            FAINT = new Color(0x607086);
 
             ACCENT = VIOLET;
             ACCENT_DARK = palette.lightDark;
@@ -366,13 +409,13 @@ public final class Theme {
         UIManager.put("ComboBox.padding", new java.awt.Insets(5, 9, 5, 7));
 
         Color grid = dark ? new Color(0x222C42) : new Color(0xEDF0F7);
-        Color alternate = dark ? new Color(0x172032) : new Color(0xFBFCFE);
-        Color header = dark ? new Color(0x1B2436) : new Color(0xF8FAFE);
+        Color alternate = dark ? new Color(255, 255, 255, 10) : new Color(255, 255, 255, 46);
+        Color header = dark ? new Color(27, 36, 54, 232) : new Color(248, 250, 254, 232);
         UIManager.put("Table.showHorizontalLines", true);
         UIManager.put("Table.showVerticalLines", false);
         UIManager.put("Table.gridColor", grid);
         UIManager.put("Table.alternateRowColor", alternate);
-        UIManager.put("Table.background", CARD);
+        UIManager.put("Table.background", CARD_SOLID);
         UIManager.put("Table.foreground", TEXT);
         UIManager.put("Table.selectionBackground", ACCENT_LIGHT);
         UIManager.put("Table.selectionForeground", TEXT);
@@ -385,8 +428,8 @@ public final class Theme {
         UIManager.put("ScrollBar.width", 10);
         UIManager.put("ScrollBar.thumbArc", 999);
         UIManager.put("ScrollBar.thumbInsets", new java.awt.Insets(2, 2, 2, 2));
-        UIManager.put("ScrollPane.background", CARD);
-        UIManager.put("Viewport.background", CARD);
+        UIManager.put("ScrollPane.background", CARD_SOLID);
+        UIManager.put("Viewport.background", CARD_SOLID);
 
         UIManager.put("TextField.placeholderForeground", FAINT);
         UIManager.put("PasswordField.showRevealButton", false);
@@ -397,7 +440,7 @@ public final class Theme {
         UIManager.put("TitlePane.unifiedBackground", true);
         UIManager.put("ToolTip.background", dark ? new Color(0x020617) : NAVY);
         UIManager.put("ToolTip.foreground", Color.WHITE);
-        UIManager.put("List.background", CARD);
+        UIManager.put("List.background", CARD_SOLID);
         UIManager.put("List.foreground", TEXT);
         UIManager.put("List.selectionBackground", ACCENT_LIGHT);
         UIManager.put("List.selectionForeground", TEXT);

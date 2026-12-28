@@ -339,7 +339,7 @@ public class ParticipantPanel extends JPanel implements Refreshable {
         }
 
         RoundedPanel card = new RoundedPanel(new BorderLayout(0, 14));
-        card.setFillColor(Theme.CARD);
+        card.setFillColor(Theme.CARD_SOLID);
         card.setOutlineColor(Theme.BORDER);
         card.setArc(16);
         card.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));

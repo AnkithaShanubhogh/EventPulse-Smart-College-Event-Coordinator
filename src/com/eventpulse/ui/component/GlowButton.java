@@ -133,7 +133,7 @@ public class GlowButton extends JButton {
         switch (style) {
             case PRIMARY -> {
                 start = blend(Theme.VIOLET, Theme.CYAN, hover * 0.18f);
-                end = blend(new Color(0x5B4BE0), Theme.VIOLET, hover);
+                end = blend(deepen(Theme.VIOLET, 0.22f), Theme.VIOLET, hover);
                 outline = Theme.alpha(Theme.VIOLET, 60);
             }
             case DANGER -> {
@@ -142,9 +142,11 @@ public class GlowButton extends JButton {
                 outline = Theme.alpha(Theme.DANGER, 70);
             }
             case CYAN -> {
-                start = blend(Theme.CYAN, new Color(0x72EFE8), hover);
-                end = blend(new Color(0x12BFB7), Theme.CYAN, hover);
-                outline = Theme.alpha(Theme.CYAN, 90);
+                // Keep white labels readable on every accent, including pastel ones.
+                Color deepCyan = deepen(Theme.CYAN, 0.40f);
+                start = blend(deepen(Theme.CYAN, 0.58f), deepen(Theme.CYAN, 0.46f), hover);
+                end = blend(deepCyan, deepen(Theme.CYAN, 0.30f), hover);
+                outline = Theme.alpha(deepCyan, 110);
             }
             case SECONDARY -> {
                 start = blend(Theme.CARD, Theme.ACCENT_LIGHT, hover * 0.8f);
@@ -213,5 +215,15 @@ public class GlowButton extends JButton {
                 Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
                 Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t),
                 Math.round(a.getAlpha() + (b.getAlpha() - a.getAlpha()) * t));
+    }
+
+    /** Darkens a colour while keeping its hue, so gradient buttons stay readable in every palette. */
+    private static Color deepen(Color color, float amount) {
+        float keep = 1f - Math.max(0f, Math.min(0.8f, amount));
+        return new Color(
+                Math.round(color.getRed() * keep),
+                Math.round(color.getGreen() * keep),
+                Math.round(color.getBlue() * keep),
+                color.getAlpha());
     }
 }
