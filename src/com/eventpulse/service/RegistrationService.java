@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Applies registration rules: validation, duplicates, capacity and dates. */
-public class RegistrationService implements RegistrationOperations {
+public class RegistrationService {
 
     private final RegistrationRepository registrations;
     private final StudentRepository students;
@@ -37,7 +37,6 @@ public class RegistrationService implements RegistrationOperations {
         this.attendance = attendance;
     }
 
-    @Override
     public Registration register(StudentInput input, String eventId)
             throws ValidationException, InvalidEventException,
             DuplicateRegistrationException, EventFullException {
@@ -54,15 +53,17 @@ public class RegistrationService implements RegistrationOperations {
         Student student = students.findByUsn(usn).orElse(null);
         if (student == null) {
             student = new Student(students.nextId(), usn, name, department, semester, email);
-            students.save(student);
         } else {
             student.setName(name);
             student.setDepartment(department);
             student.setSemester(semester);
             student.setEmail(email);
-            students.save(student);
         }
-        return reserve(student, event);
+        // Reserve first: if the event is full or the student is already registered,
+        // the student row must stay untouched (no half-completed operation).
+        Registration registration = reserve(student, event);
+        students.save(student);
+        return registration;
     }
 
     /**
@@ -79,7 +80,6 @@ public class RegistrationService implements RegistrationOperations {
         return reserve(student, event);
     }
 
-    @Override
     public Registration cancelRegistration(String registrationId) throws InvalidEventException {
         AccessControl.requireAdmin();
         return cancel(registrationId);
@@ -96,7 +96,6 @@ public class RegistrationService implements RegistrationOperations {
         return cancel(registrationId);
     }
 
-    @Override
     public List<Registration> registrationsForEvent(String eventId) {
         AccessControl.requireAdmin();
         return registrations.findByEventId(eventId);
@@ -108,14 +107,12 @@ public class RegistrationService implements RegistrationOperations {
         return registrations.findByStudentId(studentId);
     }
 
-    @Override
     public int confirmedCount(String eventId) {
         return (int) registrations.findByEventId(eventId).stream()
                 .filter(Registration::isConfirmed)
                 .count();
     }
 
-    @Override
     public int availableSeats(String eventId) {
         return events.findById(eventId)
                 .map(e -> Math.max(0, e.getCapacity() - confirmedCount(eventId)))
@@ -124,6 +121,7 @@ public class RegistrationService implements RegistrationOperations {
 
     /** Whether the signed-in student already holds a confirmed seat. */
     public boolean isRegistered(String studentId, String eventId) {
+        AccessControl.requireSelf(studentId);
         Student student = students.findById(studentId).orElse(null);
         if (student == null) {
             return false;

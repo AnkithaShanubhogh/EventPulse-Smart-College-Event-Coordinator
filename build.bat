@@ -2,6 +2,10 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+call "tools\locate-jdk.bat"
+if errorlevel 1 exit /b 1
+echo [BUILD] Using JDK at "%JDK_HOME%"
+
 if not exist lib\flatlaf-3.8.jar (
     echo [ERROR] Missing lib\flatlaf-3.8.jar
     exit /b 1
@@ -21,7 +25,7 @@ if not exist bin mkdir bin >nul 2>&1
     )
 )
 
-javac --release 17 -encoding UTF-8 -cp "lib\*" -d bin @sources.txt
+"%JDK_HOME%\bin\javac.exe" --release 17 -encoding UTF-8 -cp "lib\*" -d bin @sources.txt
 set RESULT=%ERRORLEVEL%
 del sources.txt >nul 2>&1
 

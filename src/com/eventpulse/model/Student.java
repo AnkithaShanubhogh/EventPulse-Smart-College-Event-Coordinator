@@ -90,7 +90,7 @@ public class Student extends Person {
     }
 
     @Override
-    public String getRole() {
-        return "Student";
+    public Role role() {
+        return Role.STUDENT;
     }
 }

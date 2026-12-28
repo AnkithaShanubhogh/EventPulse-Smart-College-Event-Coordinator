@@ -17,7 +17,7 @@ The suite is implemented in `test/com/eventpulse/TestRunner.java`. A non-zero ex
 | Storage | CSV files in a JUnit-free temp folder (the MySQL backend is verified separately) |
 | Security | Real `ADMIN` / `STUDENT` sessions enforced by `AccessControl` |
 | Test entry point | `com.eventpulse.TestRunner` |
-| Test style | Black-box service tests with explicit pass/fail assertions |
+| Test style | Black-box service tests with explicit pass/fail assertions, plus OOP concept checks (reflection, dynamic dispatch, interface polymorphism) |
 
 ---
 
@@ -39,6 +39,22 @@ The suite is implemented in `test/com/eventpulse/TestRunner.java`. A non-zero ex
 | TC12 | Student self-service registration and ownership checks | Automated | Pass |
 | TC13 | Password change and administrator reset lifecycle | Automated | Pass |
 | TC14 | Student overview and admin analytics from live activity | Automated | Pass |
+| TC15 | Person polymorphism, `role()` dispatch and session role | Automated | Pass |
+| TC16 | Generics and interchangeable `Repository<T>` implementations | Automated | Pass |
+| TC17 | Capacity boundaries 0 / 1 / 10,000 / 10,001 | Automated | Pass |
+| TC18 | Event text field boundaries, nulls and trimming | Automated | Pass |
+| TC19 | Student signup boundary, format and password validation | Automated | Pass |
+| TC20 | Rejected registration leaves student records unchanged | Automated | Pass |
+| TC21 | Attendance and cancellation guards on invalid states | Automated | Pass |
+| TC22 | Event update, cancel and delete lifecycle rules | Automated | Pass |
+| TC23 | Date boundaries, status ordering and event search | Automated | Pass |
+| TC24 | Recursive search and participant search boundaries | Automated | Pass |
+| TC25 | CSV quoting round-trip with Unicode and persistence | Automated | Pass |
+| TC26 | USN normalisation and case-insensitive duplicate blocking | Automated | Pass |
+| TC27 | Administrator password change validation and persistence | Automated | Pass |
+| TC28 | Authorization matrix for students and foreign lookups | Automated | Pass |
+| TC29 | Student profile and password edit boundaries | Automated | Pass |
+| TC30 | Mixed persistence across reload and temp-file cleanup | Automated | Pass |
 
 ---
 
@@ -276,6 +292,237 @@ The suite is implemented in `test/com/eventpulse/TestRunner.java`. A non-zero ex
 
 ---
 
+## TC15 - Person polymorphism and sessions
+
+**Preconditions:** `Person` is abstract with an abstract `role()` method; `Admin`, `Student` and a fresh anonymous `Person` subclass are available.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Inspect `Person`, `role()` and `getRole()` modifiers | `Person` is abstract, `role()` is abstract and `getRole()` is final |
+| 2 | Call `role()` and `getRole()` through `Person` references to `Admin`, `Student` and an anonymous subclass | `Role.ADMIN` / "Administrator", `Role.STUDENT` / "Student" and the new subclass override are dispatched correctly |
+| 3 | Build sessions with `Session.forPerson(...)` | Session role matches the person object's own `role()` override |
+| 4 | Log in as admin and then as a student; inspect `currentUser()` and `AccessControl.current()` | `currentUser()` returns `Person` with the correct role label; sessions publish `ADMIN` then `STUDENT` |
+| 5 | Refresh the student session after a name change, then log out | Session keeps `STUDENT` and shows the new name; `currentUser()` becomes empty |
+
+**Actual:** all checks passed.
+
+---
+
+## TC16 - Repository abstraction and generics
+
+**Preconditions:** CSV repositories are available on a temporary data directory; JDBC repository classes are on the classpath.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Inspect `Repository`, `AbstractCsvRepository` and `AbstractJdbcRepository` | `Repository` is an interface; both base classes are abstract and implement it; CSV and MySQL subclasses extend their respective templates |
+| 2 | Save an `Event` through a `Repository<Event>` reference and save a second event with the same id | First save stores one row; second save replaces it instead of duplicating |
+| 3 | Use the same generic helper with a `Repository<Student>` | Student row is stored and read back |
+| 4 | Widen `AppContext.eventRepository` to `Repository<Event>` after creating an event through `EventService` | Event is visible through the interface and remains an `EventRepository` at runtime |
+
+**Actual:** all checks passed.
+
+---
+
+## TC17 - Capacity boundaries
+
+**Preconditions:** `Validation.requireCapacity` and a fresh application context.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Validate capacities 1, 10,000, 0, -1 and 10,001 | 1 and 10,000 accepted; 0, -1 and 10,001 raise `ValidationException` |
+| 2 | Create a 1-seat event and register one student, then a second | First registration succeeds; second raises `EventFullException`; no seat remains and the rejected student is not stored |
+| 3 | Create events with capacity 10,000, 10,001 and -5 | 10,000 accepted; 10,001 and -5 raise `ValidationException` |
+
+**Actual:** all checks passed.
+
+---
+
+## TC18 - Event field boundaries
+
+**Preconditions:** a fresh application context.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Create an event with a 2-character name, blank category, 1-character venue, null description, null status and today's date | Accepted; category becomes "General", description empty, status defaults to `UPCOMING` |
+| 2 | Create an event at maximum lengths (80/40/80/500) with surrounding spaces on the name | Accepted and name trimmed to 80 characters |
+| 3 | Submit 1- and 81-character names, whitespace name and venue, 81-character venue, 41-character category, 501-character description and null date | Each raises `ValidationException` and no invalid event is stored |
+
+**Actual:** all checks passed.
+
+---
+
+## TC19 - Student signup validation
+
+**Preconditions:** a fresh application context.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Validate USNs of length 3, 4, 20, 21, hyphenated, null and lowercase with spaces | 4 and 20 accepted after trimming/upper-casing; the rest raise `ValidationException` |
+| 2 | Submit signup forms with invalid name, department, semester, email, 7-character password, mismatched confirmation and null password | Each raises `ValidationException`; no student is stored |
+| 3 | Submit valid forms at minimum boundaries (4-char USN, 2-char name, 1-char department, semester 1, blank email, 8-char password) and maximum boundaries | Both accepted and stored; only two students exist |
+
+**Actual:** all checks passed.
+
+---
+
+## TC20 - Registration atomicity
+
+**Preconditions:** two 1-seat upcoming events; one student registered in the first.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Register the same USN again with different name, department, semester and email | `DuplicateRegistrationException`; stored student details are unchanged |
+| 2 | Register a new student for the full event | `EventFullException`; the new student is not stored |
+| 3 | Register the existing student for the full event with changed details | `EventFullException`; stored details remain unchanged and only two students exist |
+
+**Actual:** all checks passed.
+
+---
+
+## TC21 - Attendance and cancellation guards
+
+**Preconditions:** an upcoming event with three confirmed registrations.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Mark UNMARKED, null status, unknown registration and unknown event roster | `ValidationException` / `InvalidEventException`; no attendance rows saved |
+| 2 | Mark one Present and one Absent, then run `markAllPresent` | Counts are 1/1; mark-all changes the absent and unmarked rows only, returning 2; all three become Present |
+| 3 | Cancel the third registration twice, cancel an unknown id and mark attendance for the cancelled row | Second cancel and unknown id raise `InvalidEventException`; marking cancelled row raises `InvalidEventException`; its attendance row is removed and two rows remain |
+
+**Actual:** all checks passed.
+
+---
+
+## TC22 - Event lifecycle rules
+
+**Preconditions:** an upcoming event with two confirmed registrations and a second upcoming event.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Update capacity to 1, then to 2 | 1 raises `InvalidEventException`; 2 succeeds and persists |
+| 2 | Update to the other event's name and date, then move the date into the past as UPCOMING | Both raise `InvalidEventException` |
+| 3 | Update with a null status and then cancel twice | Status stays `UPCOMING` on update; cancel sets and keeps `CANCELLED` |
+| 4 | Delete the event with registrations, delete a fresh empty event, update/delete an unknown id | Protected event raises `InvalidEventException` and remains; empty event is removed; unknown ids raise `InvalidEventException` |
+
+**Actual:** all checks passed.
+
+---
+
+## TC23 - Dates and event search
+
+**Preconditions:** upcoming events today and in 3 days, a completed event 5 days ago, and a cancelled upcoming event.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Read `upcomingEvents()` | Returns today's and future upcoming events in date order; excludes completed and cancelled |
+| 2 | Read `listEvents()` | Returns all four ordered UPCOMING, then COMPLETED, then CANCELLED |
+| 3 | Search with null, blank, case-varied, trimmed and description/venue/category terms | Null/blank return all; name, venue, description and category matches return the correct event; unknown term returns empty |
+
+**Actual:** all checks passed.
+
+---
+
+## TC24 - Search boundaries
+
+**Preconditions:** two registered participants on one upcoming event.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Call `recursiveFindUsn` with null/empty arrays, null target, single-element array and targets at start/middle/end/out-of-range/lowercase | Returns -1 for missing cases, correct indices 0/2/4, and case-insensitive match at index 3 |
+| 2 | Search with null/blank queries and any/name/USN fields | Null/blank return both; field-specific searches match only the chosen field; unknown event has no participants |
+
+**Actual:** all checks passed.
+
+---
+
+## TC25 - CSV quoting round-trip
+
+**Preconditions:** a temporary directory.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Escape plain text, commas, quotes, newlines and null | Quotes added only when required; quotes doubled; null becomes empty |
+| 2 | Read a missing file, then write and read rows with commas, quotes, LF/CRLF/tabs, empty fields and Unicode | Missing file returns empty; every cell round-trips exactly; no `.tmp` file remains |
+| 3 | Create an event whose name, venue and description contain commas, quotes, newlines and Unicode; reopen the context | All special characters and other fields persist exactly |
+
+**Actual:** all checks passed.
+
+---
+
+## TC26 - USN normalisation
+
+**Preconditions:** a fresh context with the seeded administrator.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Sign up with lowercase USN and surrounding spaces | Stored and looked up as uppercase; null/blank lookups return empty |
+| 2 | Sign up again with uppercase and mixed-case/whitespace versions of the same USN | Both raise `InvalidLoginException` |
+| 3 | Log in as the student with lowercase USN; then register the same USN for two events as admin using different casing | Login succeeds; both registrations reuse the same student row; only one student exists |
+
+**Actual:** all checks passed.
+
+---
+
+## TC27 - Administrator password change
+
+**Preconditions:** seeded administrator, logged in as admin.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Change password with wrong current password, 7-character new password, mismatched confirmation and null current password | `InvalidLoginException` / `ValidationException`; stored salt and hash unchanged |
+| 2 | Change password from `admin123` to `newpass123` | New salt and hash stored; hash differs and does not contain plaintext; iteration count retained |
+| 3 | Log out; try old password, then new password | Old fails with `InvalidLoginException`; new succeeds |
+| 4 | Log in as a student and attempt an admin password change | `AccessDeniedException` |
+
+**Actual:** all checks passed.
+
+---
+
+## TC28 - Authorization matrix
+
+**Preconditions:** one upcoming event, two student accounts; the first student signed in.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | As a student, call every admin-only method on events, registration, participants, attendance, reports, student management and admin password change | Every call raises `AccessDeniedException` |
+| 2 | As the first student, access or modify the second student's profile, password, registrations, attendance, overview and participation history | Every call raises `AccessDeniedException` |
+| 3 | As the first student, use own registration state, self-registration, own lists, overview and profile update | All succeed and own seat is confirmed |
+| 4 | Log in as administrator and call student-only self-service methods | `AccessDeniedException` |
+
+**Actual:** all checks passed.
+
+---
+
+## TC29 - Student profile and password boundaries
+
+**Preconditions:** one signed-up student logged into the student portal.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Update profile with trimmed 2-character name, 1-character department, semester 8 and blank email | Accepted; session refresh publishes the new name with role `STUDENT` |
+| 2 | Submit invalid name/department lengths, semesters 0 and 9 and invalid email | Each raises `ValidationException`; persisted profile stays unchanged; maximum lengths then accepted |
+| 3 | Attempt password change with null current, 7-character new, mismatched and null confirmation, then change to `abcdefgh` | Invalid cases raise before saving; old password stops working and the 8-character password works |
+| 4 | Recover password with lowercase/whitespace USN and uppercase email, then test blank email and short password | Case-insensitive match succeeds; blank email raises `InvalidLoginException`; short password raises `ValidationException` |
+
+**Actual:** all checks passed.
+
+---
+
+## TC30 - Persistence and cleanup
+
+**Preconditions:** a seeded context with two events, three registrations (one cancelled), two attendance marks, a student account with edited profile/password and a changed admin password.
+
+| Step | Action | Expected result |
+| --- | --- | --- |
+| 1 | Create two events and check the static `Event.getCreatedCount()` | Counter increases by exactly 2 |
+| 2 | Reopen the context from the same directory and read events and registrations | Two events reload; the created counter does not change; confirmed/cancelled states survive |
+| 3 | Verify attendance, logins, dashboard totals and participant search after reload | Attendance rows match; old admin password fails and new works; dashboard shows 1 present, 1 absent, 0 unmarked; participant search finds the row |
+| 4 | Log in as the student after reload and inspect profile; list data directory | Changed password and edited profile persist; all five data files exist and no `.tmp` file remains |
+
+**Actual:** all checks passed.
+
+---
+
 ## Manual UI checklist
 
 These checks are quick to perform after `run.bat`:
@@ -313,7 +560,7 @@ These checks are quick to perform after `run.bat`:
 test.bat
 ```
 
-The suite creates isolated temporary folders and seeds only the administrator account, so it never reads or changes the real `data/` folder or a MySQL database. Expected output: `Result: 14 passed, 0 failed`.
+The suite creates isolated temporary folders and seeds only what each case needs, so it never reads or changes the real `data/` folder or a MySQL database. Expected output: `Result: 30 passed, 0 failed`. The scripts automatically locate JDK 17 or newer, even when an older `java` appears first on `PATH`.
 
 ### MySQL backend verification
 

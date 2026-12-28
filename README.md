@@ -7,9 +7,7 @@ EventPulse is a premium desktop application for college event administration, wr
 
 The interface uses a midnight-navy / electric-violet / neon-cyan identity with gradient panels, rounded cards, soft shadows, animated charts and a living, artwork-driven login hero. It ships with two interchangeable storage backends: **CSV files** (default, zero setup) and **MySQL 8** (optional, enabled by a config file). The same services and screens run on either backend.
 
-**Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) &nbsp;·&nbsp; **Website:** [ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/) &nbsp;·&nbsp; **Run in your browser:** [open the web app](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/)
-
-> **Try it without installing anything.** The [browser version](https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/) runs the *same Java Swing bytecode* client-side with [CheerpJ](https://cheerpj.com/), so there is no rewrite and no server doing the work. Data lives in your browser (IndexedDB), and the first launch downloads the Java runtime, so give it a couple of minutes. For real files, MySQL and offline use, use the Windows download.
+**Download for Windows:** [EventPulse 1.0.0 portable ZIP](https://github.com/AnkithaShanubhogh/EventPulse-Smart-College-Event-Coordinator/releases/latest/download/EventPulse-1.0.0-windows-x64.zip) - a self-contained desktop build with a bundled Java 17 runtime. Extract it and run `Start EventPulse.bat`; no Java installation is needed.
 
 ![Administrator login](docs/screenshots/01-login-admin.png)
 
@@ -43,15 +41,15 @@ Other details:
 - **Theme-aware from day one**: every colour is a semantic token (`BACKGROUND`, `CARD`, `TEXT`, `BORDER`, `ACCENT`...), so custom-painted cards, chips and charts switch cleanly between light and dark.
 - **Safe storage**: RFC 4180 CSV quoting and atomic temp-file writes, so a crash cannot leave half-written data.
 - **Readable IDs**: `EVT-001`, `STU-001`, `REG-001`, `ATT-001`, `ADM-001`.
-- **Tested**: 14 automated test cases (`test.bat`) with zero external test libraries, including role, authorization and student self-service coverage.
+- **Tested**: 30 automated test cases (`test.bat`) with zero external test libraries, including OOP concept checks, boundary and invalid inputs, role authorization, student self-service and persistence coverage.
 - **VS Code ready**: `.vscode` launch configurations, tasks and Java project settings are included.
 
 ---
 
 ## Requirements
 
-- **JDK 17** or newer (tested with Temurin/Oracle JDK 17.0.12).
-- **VS Code** with the *Extension Pack for Java* (recommended), or any terminal with `javac` on `PATH`.
+- **JDK 17** or newer (tested with Oracle JDK 17.0.12). The batch scripts locate a JDK 17+ automatically from `JAVA_HOME`, common install folders or `PATH`, so an older `java` earlier on `PATH` does not break them.
+- **VS Code** with the *Extension Pack for Java* (recommended), or any terminal with JDK 17 on `PATH`.
 - No Maven or Gradle required. FlatLaf 3.8 and MySQL Connector/J 8.4 are bundled in `lib/`.
 - **MySQL is optional.** CSV storage needs nothing extra; MySQL 8 is only required if you enable the database backend.
 - Packaging (`package.bat`) needs a JDK 17+ that includes `jlink` (the standard JDK does).
@@ -74,30 +72,34 @@ Other details:
 ### Option B - Batch scripts (Windows)
 
 ```bat
-build.bat     :: compiles src + test into bin\ and copies assets\
-run.bat       :: builds, then starts the application
-test.bat      :: builds, then runs the 14 test cases
-web.bat       :: builds the browser bundle in play\app\ (JARs for CheerpJ)
+build.bat     :: locates JDK 17+, compiles src + test into bin\ and copies assets\
+run.bat       :: builds, then starts the desktop application
+test.bat      :: builds, then runs the 30 automated test cases
+setup-db.bat  :: builds, then runs the optional MySQL setup helper
 make-gif.bat  :: builds, then exports assets\login-hero.gif from the hero art
 package.bat   :: builds a portable, self-contained release for Windows
 ```
 
+> The scripts share `tools\locate-jdk.bat` and `tools\find-jdk.ps1`, which pick the newest installed JDK 17 or newer. Set `JAVA_HOME` or `EVENTPULSE_JDK_HOME` to force a specific JDK.
+
 ### Option C - Manual commands (PowerShell)
+
+Make sure `javac` and `java` below resolve to the same JDK 17+ installation:
 
 ```powershell
 Get-ChildItem -Recurse src,test -Filter *.java |
   ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' } |
   Set-Content sources.txt
 javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin "@sources.txt"
-java -cp "bin;lib/*" com.eventpulse.Main
+java -Dfile.encoding=UTF-8 -cp "bin;lib/*" com.eventpulse.Main
 Remove-Item sources.txt
 ```
 
 ---
 
-## Deploying a free build (GitHub Releases)
+## Packaging a desktop build (GitHub Releases)
 
-A Swing app cannot be hosted on Netlify (or any static host) - it has to be downloaded and run on the user's PC. The free, permanent option is a **portable ZIP on GitHub Releases**, built automatically by the included GitHub Actions workflow.
+EventPulse is a desktop Java Swing application, so it is distributed as a **portable ZIP on GitHub Releases**, built automatically by the included GitHub Actions workflow.
 
 ### Build the ZIP locally
 
@@ -142,30 +144,7 @@ The workflow at `.github/workflows/release.yml` builds and tests on `windows-lat
 
 Share the Release page link; anyone can download the ZIP, extract it anywhere and run `Start EventPulse.bat`.
 
-### Landing page (GitHub Pages)
-
-The repository root contains `index.html`, a standalone landing page with screenshots and download buttons. With **Settings → Pages → Deploy from a branch → `main` / `(root)`** it is served at:
-
-**https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/**
-
-The download buttons point at the *latest* release, so the page keeps working when you publish a new version. `.nojekyll` tells Pages to serve the files exactly as they are.
-
-### Browser version (CheerpJ)
-
-`play/index.html` is a second public entry point that runs the **actual desktop app** in the browser - the same JARs, the same Swing UI, no separate web rewrite:
-
-**https://ankithashanubhogh.github.io/EventPulse-Smart-College-Event-Coordinator/play/**
-
-- **How it works:** [CheerpJ 5](https://cheerpj.com/) loads a Java 17 runtime compiled to WebAssembly and executes `com.eventpulse.Main`, so the administrator and student portals, validation, CSV business rules and even the artwork all behave exactly as they do on the desktop. Everything runs client-side; nothing is uploaded.
-- **Storage:** data is written to CheerpJ's persistent `/files` mount, which lives in the browser's IndexedDB. The launcher passes `-Deventpulse.data.dir=/files/data` and `-Deventpulse.web=true`. Use **Reset data** on the launcher page to return to the seeded demo state.
-- **Exports:** CSV reports and PNG certificates open in the browser's normal download flow through `/files/downloads`.
-- **Performance:** the first visit downloads the Java runtime (a minute or two on a good connection) and the sign-in screen appears well before later visits. The browser build starts with **Reduce motion** on, because Swing animation loops are too expensive under WebAssembly; the setting can still be changed in Settings.
-- **Licensing:** this build uses the **CheerpJ Community Edition**, which is free for personal and non-commercial use. See [cheerpj.com/docs/licensing](https://cheerpj.com/docs/licensing). CheerpJ is © Leaning Technologies; EventPulse is not affiliated with them.
-- **Rebuilding:** after changing the Java sources, run `web.bat` to rebuild `play/app/EventPulse.jar` (with `assets/`) plus the FlatLaf and MySQL Connector/J jars, then commit and push. The launcher loads them from the same GitHub Pages site, and the page tracks progress from CheerpJ's display status rather than from `main()` (Swing apps keep running after `main` returns).
-
-> The desktop ZIP remains the recommended way to use EventPulse for real work: it supports MySQL, local data files and offline use, and has no runtime download.
-
-> The workflow runs `build.bat`, the 14-test suite and `package.bat`, so a release can only be published if everything passes.
+> The workflow runs `build.bat`, the 30-test suite and `package.bat`, so a release can only be published if everything passes.
 
 ---
 
@@ -335,11 +314,11 @@ EVENT PULSE-SMART COLLEGE EVENT COORDINATOR/
 ├── lib/mysql-connector-j-8.4.0.jar
 ├── data/                            Created at runtime for CSV mode
 ├── db.properties.example            MySQL settings template
-├── docs/                            Test cases, UML and screenshots
+├── docs/                            Test cases, UML, developer handoff and screenshots
 ├── assets/                          Login hero artwork + exported GIF
 ├── build.bat / run.bat / test.bat / make-gif.bat
 ├── package.bat                      Portable Windows release (jlink runtime + ZIP)
-├── tools/                           Icon + shortcut helper scripts
+├── tools/                           JDK 17 locator, icon and shortcut helper scripts
 ├── .github/workflows/release.yml    Builds and publishes GitHub Releases
 ├── setup-db.bat                     One-time MySQL setup
 └── .vscode/                         launch.json, tasks.json, settings.json
@@ -444,9 +423,25 @@ Expected output:
 [PASS] TC12 - Student self-service registration and ownership are enforced
 [PASS] TC13 - Password change and administrator reset follow the credential rules
 [PASS] TC14 - Student overview and admin analytics reflect live activity
+[PASS] TC15 - Person references dispatch role() polymorphically and sessions use it
+[PASS] TC16 - Generics and the Repository interface allow interchangeable storage
+[PASS] TC17 - Capacity boundaries accept 1 and 10000 and reject 0, -1 and 10001
+[PASS] TC18 - Event text fields enforce minimum, maximum and whitespace rules
+[PASS] TC19 - Student signup validates USN, email, semester and password boundaries
+[PASS] TC20 - Rejected registration leaves new and existing student records unchanged
+[PASS] TC21 - Attendance and cancellation reject invalid states without corrupting data
+[PASS] TC22 - Event update, cancel and delete rules protect registration history
+[PASS] TC23 - Date boundaries and event search behave correctly
+[PASS] TC24 - Recursive search and participant search handle boundary inputs
+[PASS] TC25 - CSV round-trip preserves commas, quotes, newlines and Unicode
+[PASS] TC26 - USN normalisation blocks duplicate accounts in any letter case
+[PASS] TC27 - Administrator password change validates current, length and confirmation
+[PASS] TC28 - Students are denied every administrator operation and foreign lookups
+[PASS] TC29 - Student profile and password edits enforce boundaries and persistence
+[PASS] TC30 - Mixed operations persist across reload and leave no temporary files
 
 -----------------------------------------------
-Result: 14 passed, 0 failed
+Result: 30 passed, 0 failed
 ```
 
 Each test runs in its own temporary directory and cleans up afterwards, so `test.bat` never touches `data/`. Full steps, data and expected results are in [`docs/TEST_CASES.md`](docs/TEST_CASES.md).
@@ -510,7 +505,10 @@ The appearance preference is stored in the local Java `Preferences` node `com/ev
 
 ### Java concepts demonstrated
 
-- Encapsulation, inheritance (`Person` -> `Student` / `Admin`), polymorphism and abstraction (repository/service interfaces).
+- **Encapsulation**: private fields with validated access through services; password hashes and salts never leave the model as plaintext.
+- **Inheritance**: `Admin` and `Student` extend the abstract `Person`; `AbstractCsvRepository<T>` and `AbstractJdbcRepository<T>` share persistence templates.
+- **Polymorphism**: `Person.role()` is abstract and overridden by `Admin`/`Student`; `Session.forPerson(...)` and the UI role label call it through a `Person` reference. `Repository<T>` is implemented by both CSV and MySQL repositories.
+- **Abstraction**: interfaces `Repository<T>`, `EventRepository`, `StudentRepository`, `RegistrationRepository`, `AttendanceRepository`, `AdminRepository` and `Refreshable`; abstract classes `Person`, `AbstractCsvRepository<T>`, `AbstractJdbcRepository<T>`.
 - Arrays, `ArrayList`, `HashMap`, `Set`, `Comparator`, `Optional`, records, enums and streams.
 - **Recursion**: `ParticipantService.recursiveFindUsn` performs a recursive binary search.
 - **Method overloading**: `ParticipantService.search(String)` and `search(String, SearchField)`.
@@ -527,7 +525,8 @@ The appearance preference is stored in the local Java `Preferences` node `com/ev
 
 | Problem | Fix |
 | --- | --- |
-| `javac` is not recognized | Install JDK 17 and add its `bin` folder to `PATH`, then reopen the terminal. |
+| `javac` is not recognized | Install JDK 17 and add its `bin` folder to `PATH` (or set `JAVA_HOME`), then reopen the terminal. |
+| `UnsupportedClassVersionError` or wrong Java version | An older `java` is first on `PATH`. Run through `run.bat` / `test.bat` (they locate JDK 17+ automatically), or set `JAVA_HOME` to your JDK 17 folder. |
 | `Missing lib\flatlaf-3.8.jar` | Restore the jar from the project download, or re-download FlatLaf 3.8. |
 | `Missing lib\mysql-connector-j-8.4.0.jar` | Restore the driver jar, or re-download MySQL Connector/J 8.4. The CSV backend still works without it. |
 | `Could not connect to MySQL` | Confirm the MySQL80 service is running, then check `db.url`, `db.user` and `db.password` in `db.properties`. Re-run `setup-db.bat` to recreate the database and user. |

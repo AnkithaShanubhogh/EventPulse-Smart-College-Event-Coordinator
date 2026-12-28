@@ -26,8 +26,17 @@ public abstract class Person {
         this.name = name;
     }
 
-    /** Each concrete person type describes its own role (dynamic method dispatch). */
-    public abstract String getRole();
+    /**
+     * Each concrete person type supplies its own role. Callers such as
+     * {@link com.eventpulse.security.Session#forPerson} rely on this abstract
+     * method, so the correct override runs through dynamic method dispatch.
+     */
+    public abstract Role role();
+
+    /** Human-readable role label derived from the polymorphic {@link #role()}. */
+    public final String getRole() {
+        return role().label();
+    }
 
     public String getDisplayName() {
         return name;

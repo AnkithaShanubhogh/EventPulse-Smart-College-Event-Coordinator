@@ -3,11 +3,8 @@ package com.eventpulse.util;
 import java.util.prefs.Preferences;
 
 /**
- * Resolves preferences without assuming a desktop backing store.
- *
- * <p>The browser build (CheerpJ) may not expose {@code java.util.prefs}, so a
- * failed lookup must not break the class that owns the preference. Callers
- * receive {@code null} and simply keep their in-memory defaults.</p>
+ * Resolves user preference nodes without letting an unavailable desktop
+ * preference store break the screen that owns the preference.
  */
 public final class PreferenceSupport {
 
@@ -15,10 +12,6 @@ public final class PreferenceSupport {
     }
 
     public static Preferences node(String path) {
-        if (WebRuntime.isWeb()) {
-            // The browser build keeps these choices in memory only.
-            return null;
-        }
         try {
             return Preferences.userRoot().node(path);
         } catch (Throwable failure) {

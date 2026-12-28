@@ -13,16 +13,15 @@ import javax.crypto.spec.PBEKeySpec;
 public final class PasswordUtil {
 
     public static final int DEFAULT_ITERATIONS = 120_000;
-    public static final int WEB_ITERATIONS = 10_000;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private PasswordUtil() {
     }
 
-    /** Uses lighter PBKDF2 work under CheerpJ WebAssembly so startup stays snappy. */
+    /** Iteration count used when hashing new passwords. */
     public static int defaultIterations() {
-        return WebRuntime.isWeb() ? WEB_ITERATIONS : DEFAULT_ITERATIONS;
+        return DEFAULT_ITERATIONS;
     }
 
     public static String newSalt() {

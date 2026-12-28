@@ -60,7 +60,7 @@ public class AuthService {
 
         currentAdmin = admin;
         currentStudent = null;
-        AccessControl.set(Session.admin(admin.getId(), admin.getUsername(), admin.getUsername()));
+        AccessControl.set(Session.forPerson(admin, admin.getId(), admin.getUsername(), admin.getUsername()));
         return admin;
     }
 
@@ -91,7 +91,7 @@ public class AuthService {
 
         currentStudent = student;
         currentAdmin = null;
-        AccessControl.set(Session.student(student.getId(), student.getName(), student.getUsn()));
+        AccessControl.set(Session.forPerson(student, student.getId(), student.getName(), student.getUsn()));
         return student;
     }
 
@@ -132,7 +132,7 @@ public class AuthService {
         }
         currentStudent = student;
         if (AccessControl.current().role() == Role.STUDENT) {
-            AccessControl.set(Session.student(student.getId(), student.getName(), student.getUsn()));
+            AccessControl.set(Session.forPerson(student, student.getId(), student.getName(), student.getUsn()));
         }
     }
 

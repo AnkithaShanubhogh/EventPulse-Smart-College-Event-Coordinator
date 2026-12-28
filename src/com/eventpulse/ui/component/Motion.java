@@ -1,7 +1,6 @@
 package com.eventpulse.ui.component;
 
 import com.eventpulse.util.PreferenceSupport;
-import com.eventpulse.util.WebRuntime;
 
 import java.util.prefs.Preferences;
 
@@ -41,11 +40,6 @@ public final class Motion {
     }
 
     private static boolean load() {
-        if (WebRuntime.isWeb()) {
-            // Swing animation loops are far too expensive under CheerpJ, so the
-            // browser build starts calm and stays responsive.
-            return true;
-        }
         if (PREFS == null) {
             return false;
         }

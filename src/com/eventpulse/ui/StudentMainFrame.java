@@ -53,8 +53,7 @@ import java.util.function.Supplier;
  * Student workspace. It deliberately exposes only student pages; every service
  * it calls enforces the signed-in student's role and ownership.
  *
- * <p>Pages are built lazily on first visit so the workspace opens quickly even
- * in the browser build.</p>
+ * <p>Pages are built lazily on first visit so the workspace opens quickly.</p>
  */
 public class StudentMainFrame extends JFrame {
 

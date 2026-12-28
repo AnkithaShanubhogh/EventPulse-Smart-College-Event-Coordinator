@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Creates and maintains events, including capacity and status rules. */
-public class EventService implements EventOperations {
+public class EventService {
 
     private static final Comparator<Event> EVENT_ORDER =
             Comparator.comparingInt((Event e) -> statusRank(e.getStatus()))
@@ -33,7 +33,6 @@ public class EventService implements EventOperations {
         this.registrations = registrations;
     }
 
-    @Override
     public Event createEvent(EventInput input) throws ValidationException, InvalidEventException {
         AccessControl.requireAdmin();
         EventStatus status = input.status() == null ? EventStatus.UPCOMING : input.status();
@@ -50,7 +49,6 @@ public class EventService implements EventOperations {
         return event;
     }
 
-    @Override
     public Event updateEvent(String eventId, EventInput input)
             throws ValidationException, InvalidEventException {
         AccessControl.requireAdmin();
@@ -84,7 +82,6 @@ public class EventService implements EventOperations {
         return existing;
     }
 
-    @Override
     public Event cancelEvent(String eventId) throws InvalidEventException {
         AccessControl.requireAdmin();
         Event existing = requireEvent(eventId);
@@ -95,7 +92,6 @@ public class EventService implements EventOperations {
         return existing;
     }
 
-    @Override
     public void deleteEvent(String eventId) throws InvalidEventException {
         AccessControl.requireAdmin();
         requireEvent(eventId);
@@ -106,12 +102,10 @@ public class EventService implements EventOperations {
         events.deleteById(eventId);
     }
 
-    @Override
     public List<Event> listEvents() {
         return events.findAll().stream().sorted(EVENT_ORDER).toList();
     }
 
-    @Override
     public List<Event> searchEvents(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
@@ -124,7 +118,6 @@ public class EventService implements EventOperations {
                         || contains(e.getDescription(), q)).toList();
     }
 
-    @Override
     public List<Event> upcomingEvents() {
         LocalDate today = LocalDate.now();
         return events.findAll().stream()

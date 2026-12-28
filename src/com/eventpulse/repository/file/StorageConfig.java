@@ -1,7 +1,6 @@
 package com.eventpulse.repository.file;
 
 import com.eventpulse.exception.StorageException;
-import com.eventpulse.util.WebRuntime;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,9 +18,7 @@ public final class StorageConfig {
         String override = System.getProperty(DATA_DIR_PROPERTY);
         Path dir;
         if (override == null || override.isBlank()) {
-            dir = WebRuntime.isWeb()
-                    ? Path.of("/files/data")
-                    : Path.of(System.getProperty("user.dir"), "data");
+            dir = Path.of(System.getProperty("user.dir"), "data");
         } else {
             dir = Path.of(override);
         }

@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import com.eventpulse.util.PreferenceSupport;
-import com.eventpulse.util.WebRuntime;
 
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
@@ -431,10 +430,6 @@ public final class Theme {
      * dependencies. Falls back to the light theme when it cannot be read.
      */
     public static boolean systemPrefersDark() {
-        if (WebRuntime.isWeb()) {
-            // The browser has no registry or desktop settings to query.
-            return false;
-        }
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         try {
             if (os.contains("win")) {
@@ -476,11 +471,6 @@ public final class Theme {
     }
 
     private static String chooseFont() {
-        if (WebRuntime.isWeb()) {
-            // Font enumeration is expensive in CheerpJ; the logical font maps
-            // to the browser's UI font instead.
-            return Font.SANS_SERIF;
-        }
         List<String> preferred = Arrays.asList("Segoe UI Variable", "Segoe UI", "Inter",
                 "Nunito Sans", "Calibri");
         String[] available = GraphicsEnvironment.getLocalGraphicsEnvironment()

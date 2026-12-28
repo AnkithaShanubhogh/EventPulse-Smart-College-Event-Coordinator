@@ -35,7 +35,7 @@ public class Admin extends Person {
     }
 
     @Override
-    public String getRole() {
-        return "Administrator";
+    public Role role() {
+        return Role.ADMIN;
     }
 }

@@ -1,6 +1,7 @@
 package com.eventpulse.ui;
 
 import com.eventpulse.AppContext;
+import com.eventpulse.model.Person;
 import com.eventpulse.security.AccessControl;
 import com.eventpulse.security.Session;
 import com.eventpulse.ui.component.AuroraPanel;
@@ -57,9 +58,8 @@ import java.util.function.Supplier;
 /**
  * Administrator workspace: dark gradient sidebar with a CardLayout content area.
  *
- * <p>Pages are built the first time they are opened rather than all up front.
- * That keeps sign-in fast, saves memory, and matters a great deal in the
- * browser build where constructing every Swing screen at once is expensive.</p>
+ * <p>Pages are built the first time they are opened rather than all up front,
+ * which keeps sign-in fast and saves memory.</p>
  */
 public class MainFrame extends JFrame {
 
@@ -214,7 +214,9 @@ public class MainFrame extends JFrame {
         names.setOpaque(false);
         names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
         names.add(Ui.label(session.displayName(), 13, Font.BOLD, Color.WHITE));
-        names.add(Ui.label("Administrator", 11, Font.PLAIN, Theme.SIDEBAR_MUTED));
+        String roleLabel = context.authService.currentUser().map(Person::getRole)
+                .orElse(session.role().label());
+        names.add(Ui.label(roleLabel, 11, Font.PLAIN, Theme.SIDEBAR_MUTED));
 
         userRow.add(avatar, BorderLayout.WEST);
         userRow.add(names, BorderLayout.CENTER);

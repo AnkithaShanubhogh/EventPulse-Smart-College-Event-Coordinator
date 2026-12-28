@@ -12,19 +12,10 @@ call build.bat
 if errorlevel 1 exit /b 1
 
 rem --- locate a JDK 17+ that ships jlink ---
-set "JDK_HOME="
-if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jlink.exe" set "JDK_HOME=%JAVA_HOME%"
-if not defined JDK_HOME if exist "C:\Program Files\Java\jdk-17\bin\jlink.exe" set "JDK_HOME=C:\Program Files\Java\jdk-17"
-if not defined JDK_HOME (
-    for /f "delims=" %%I in ('where jlink 2^>nul') do (
-        if not defined JDK_HOME (
-            for %%J in ("%%~dpI..") do set "JDK_HOME=%%~fJ"
-        )
-    )
-)
-if defined JDK_HOME if not exist "%JDK_HOME%\bin\jlink.exe" set "JDK_HOME="
-if not defined JDK_HOME (
-    echo [PACKAGE] jlink was not found. Install a JDK 17 or newer and set JAVA_HOME.
+call "tools\locate-jdk.bat"
+if errorlevel 1 exit /b 1
+if not exist "%JDK_HOME%\bin\jlink.exe" (
+    echo [PACKAGE] jlink was not found in "%JDK_HOME%". Install a full JDK 17 or newer.
     exit /b 1
 )
 echo [PACKAGE] Using JDK at "%JDK_HOME%"

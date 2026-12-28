@@ -1,5 +1,6 @@
 package com.eventpulse.security;
 
+import com.eventpulse.model.Person;
 import com.eventpulse.model.Role;
 
 import java.util.Objects;
@@ -20,6 +21,16 @@ public final class Session {
         this.displayName = displayName == null ? "" : displayName;
         this.loginName = loginName == null ? "" : loginName;
         this.role = Objects.requireNonNull(role, "role");
+    }
+
+    /**
+     * Builds a session for any signed-in person. The role comes from the
+     * object's own {@link Person#role()} override, so {@code Admin} and
+     * {@code Student} supply their roles through dynamic dispatch.
+     */
+    public static Session forPerson(Person person, String accountId, String displayName, String loginName) {
+        Objects.requireNonNull(person, "person");
+        return new Session(accountId, displayName, loginName, person.role());
     }
 
     public static Session admin(String accountId, String displayName, String username) {

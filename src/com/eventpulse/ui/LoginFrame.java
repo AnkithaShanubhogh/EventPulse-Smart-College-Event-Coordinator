@@ -157,25 +157,6 @@ public class LoginFrame extends JFrame {
         SwingUtilities.invokeLater(usernameField::requestFocusInWindow);
     }
 
-    /**
-     * Opens the seeded demo account directly. Used only by the browser
-     * launcher's optional {@code ?demo=admin} shortcut.
-     */
-    public void openDemoPortal(String portalName) {
-        SwingUtilities.invokeLater(() -> {
-            if ("student".equalsIgnoreCase(portalName)) {
-                selectPortal(Portal.STUDENT);
-                usernameField.setText("1AB21CS001");
-                passwordField.setText("student123");
-            } else {
-                selectPortal(Portal.ADMIN);
-                usernameField.setText("admin");
-                passwordField.setText("admin123");
-            }
-            attemptLogin();
-        });
-    }
-
     private JPanel buildBrandPanel() {
         JPanel brand = new JPanel(new BorderLayout());
         brand.setOpaque(false);

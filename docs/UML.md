@@ -98,8 +98,8 @@ com.eventpulse
  |    |    |-- InvalidEventException
  |    |    |-- DuplicateRegistrationException
  |    |    |-- EventFullException
- |    |    |-- InvalidLoginException
- |    |    `-- AccessDeniedException
+ |    |    `-- InvalidLoginException
+ |    |-- AccessDeniedException (unchecked)
  |    `-- StorageException (unchecked)
  |
  |-- util
@@ -144,8 +144,6 @@ com.eventpulse
  |    |-- AttendanceService
  |    |-- ReportService
  |    |-- ReportExporter
- |    |-- EventOperations
- |    |-- RegistrationOperations
  |    `-- dto
  |         |-- EventInput
  |         |-- StudentInput
@@ -186,6 +184,8 @@ com.eventpulse
                         | + getId()            |
                         | + getName()          |
                         | + setName(String)    |
+                        | + role() : Role {abs}|
+                        | + getRole() : String |
                         +----------+-----------+
                                    ^
                     +--------------+--------------+
@@ -201,7 +201,10 @@ com.eventpulse
           | - salt            |
           | - iterations      |
           | + hasPassword()   |
+          | + role() : Role   |
           +-------------------+
+           Admin: + role() : Role -> ADMIN
+           Student: + role() : Role -> STUDENT
 
 +---------------------------+        +----------------------------+
 |           Event           |        |        Registration        |
@@ -236,7 +239,7 @@ Relationships:
 
 - A **Student** has many **Registrations**; an **Event** has many **Registrations**.
 - A **Registration** has at most one **Attendance** row.
-- **Admin** and **Student** are separate `Person` subtypes; both can authenticate, but the `Role` on the session determines what they may do.
+- **Admin** and **Student** are separate `Person` subtypes that override `role()`. `Person.getRole()` is final and derives the display label from that polymorphic call; `Session.forPerson(...)`, `AuthService` and the sidebar role label all use it. The `Role` carried by the session determines what a signed-in user may do.
 
 ---
 
@@ -252,7 +255,7 @@ Relationships:
 | - role : Role           |          | + requireAdmin()          |
 | + isAdmin()             |          | + requireSelf(String)     |
 | + isStudent()           |          | + clear()                 |
-+-------------------------+          +-------------+-------------+
+| + forPerson(Person,...) |          +-------------+-------------+
                                                    |
                                      throws AccessDeniedException
                                                    v
@@ -264,10 +267,10 @@ Relationships:
                               +--------------------------------------+
 ```
 
-- `AuthService.login` (admin) and `AuthService.loginStudent` verify PBKDF2 credentials and publish a `Session`.
+- `AuthService.loginAdmin` and `AuthService.loginStudent` verify PBKDF2 credentials and publish a `Session` through `Session.forPerson(...)`, which obtains the role from the `Person` object's overridden `role()` method.
 - `logout()` clears the session and restores the non-interactive system administrator used by tests and seeding.
-- `AccessControl.requireSelf(studentId)` allows an administrator or the matching student; every other student is rejected.
-- `AccessDeniedException` is part of the domain exception hierarchy, so a UI can display the message without special-casing.
+- `AccessControl.requireSelf(studentId)` allows only the signed-in student whose account id matches; administrators and other students are rejected. Tests in TC28 verify the complete matrix.
+- `AccessDeniedException` is an unchecked domain exception, so a UI can display the message without special-casing checked exceptions.
 
 ---
 
@@ -279,11 +282,11 @@ Relationships:
                       |        Repository<T>        |
                       +-----------------------------+
                       | + findAll() : List<T>       |
-                      | + findById(String) : Opt<T> |
                       | + save(T) : void            |
-                      | + deleteById(String) : void |
                       | + nextId() : String         |
                       +--------------+--------------+
+     Sub-interfaces add typed lookups such as findById, findByUsn,
+     findByEventId, deleteById and findByRegistrationId.
                                      ^
      +---------------+--------------+-------------+----------------+
      |               |              |             |                |
@@ -545,8 +548,8 @@ Foreign keys use `ON DELETE CASCADE` to keep registrations and attendance consis
 | Classes and objects | All model and service classes |
 | Encapsulation | Private fields with getters/setters in model classes |
 | Inheritance | `Person` -> `Student`, `Admin` |
-| Abstraction | `Repository<T>`, `EventOperations`, `RegistrationOperations` |
-| Polymorphism | Repository implementations used through interfaces |
+| Abstraction | `Repository<T>` and its sub-interfaces; abstract classes `Person`, `AbstractCsvRepository<T>`, `AbstractJdbcRepository<T>` |
+| Polymorphism | `Person.role()` overridden by `Admin`/`Student` and called through `Person` in `Session.forPerson` and the UI; `Repository<T>` implemented by CSV and MySQL repositories; `Refreshable` panels |
 | Constructors / `this` | Every entity and service |
 | Method overloading | `ParticipantService.search(...)` x2, `Ui.scroll(...)` x2 |
 | Static members | `Event.createdCount`, `Event.create`, `PasswordUtil`, `CsvUtil`, `AccessControl` |
